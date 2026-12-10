@@ -1,0 +1,6 @@
+out/
+target/
+veri/
+fisler/
+.DS_Store
+*.log
