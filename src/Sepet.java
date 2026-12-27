@@ -9,9 +9,20 @@ final class Sepet implements java.io.Serializable {
 
     void ekle(Urun urun, int adet) {
         if (urun == null) throw new IllegalArgumentException("Ürün seçin.");
-        int toplamAdet = urunler.getOrDefault(urun, 0) + adet;
-        if (adet < 1 || toplamAdet > 20) throw new IllegalArgumentException("Bir üründen en fazla 20 adet eklenebilir.");
-        double yeniAgirlik = getAgirlikKg() + urun.getAgirlikKg() * adet;
+        if (adet < 1 || adet > 20) throw new IllegalArgumentException("Ürün adedi 1 ile 20 arasında olmalı.");
+        adetAyarla(urun, urunler.getOrDefault(urun, 0) + adet);
+    }
+
+    void adetAyarla(Urun urun, int toplamAdet) {
+        if (urun == null) throw new IllegalArgumentException("Ürün seçin.");
+        if (toplamAdet == 0) {
+            cikar(urun);
+            return;
+        }
+        if (toplamAdet < 1 || toplamAdet > 20) throw new IllegalArgumentException("Bir üründen en fazla 20 adet eklenebilir.");
+        urun.stokKontrol(toplamAdet);
+        double yeniAgirlik = urunler.entrySet().stream().filter(k -> !k.getKey().equals(urun))
+            .mapToDouble(k -> k.getKey().getAgirlikKg() * k.getValue()).sum() + urun.getAgirlikKg() * toplamAdet;
         new UcretHesaplayici().hesapla(yeniAgirlik);
         urunler.put(urun, toplamAdet);
     }
@@ -43,7 +54,7 @@ final class Sepet implements java.io.Serializable {
     }
 
     int getKargoUcreti() {
-        return bosMu() ? 0 : new UcretHesaplayici().hesapla(getAgirlikKg());
+        return bosMu() ? 0 : Tarife.standart().hesapla(getAgirlikKg(), Kutu.sepet(getKalemler()).paket(new StandartKargo()));
     }
 
     int getGenelToplam() { return getUrunTutari() + getKargoUcreti(); }

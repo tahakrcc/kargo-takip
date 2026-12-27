@@ -1,5 +1,6 @@
 public enum HesapRolu {
     MUSTERI("Müşteri"),
+    KURYE("Kurye"),
     GOREVLI("Görevli"),
     YONETICI("Yönetici");
 

@@ -18,6 +18,33 @@ class KargoAkisTest {
     }
 
     @Test
+    void sepetAdediDegisinceUcretGuncellenirVeHataliAdetSepetiBozmaz() {
+        Urun kulaklik = sistem.getUrunler().getFirst();
+        musteri.sepetAdediAyarla(kulaklik, 2);
+        assertEquals(65, musteri.getSepetKargoUcreti());
+        musteri.sepetAdediAyarla(kulaklik, 3);
+        assertEquals(80, musteri.getSepetKargoUcreti());
+        assertThrows(IllegalArgumentException.class, () -> musteri.sepetAdediAyarla(kulaklik, 21));
+        assertEquals(3 * kulaklik.getFiyat() + 80, musteri.getSepetGenelToplam());
+        musteri.sepetAdediAyarla(kulaklik, 0);
+        assertTrue(musteri.sepetBosMu());
+        assertEquals(0, musteri.getSepetGenelToplam());
+    }
+
+    @Test
+    void agirlikAsilincaOncekiMiktarlarKorunur() {
+        Urun canta = sistem.getUrunler().get(1);
+        Urun termos = sistem.getUrunler().get(2);
+        Urun kulaklik = sistem.getUrunler().getFirst();
+        musteri.sepetAdediAyarla(canta, 20);
+        musteri.sepetAdediAyarla(termos, 20);
+        musteri.sepetAdediAyarla(kulaklik, 5);
+        assertEquals(30.0, musteri.getSepetAgirligi(), 0.0001);
+        assertThrows(IllegalArgumentException.class, () -> musteri.sepetAdediAyarla(kulaklik, 6));
+        assertEquals(30.0, musteri.getSepetAgirligi(), 0.0001);
+    }
+
+    @Test
     void hataliGirisVeYoneticiYetkisi() {
         assertThrows(IllegalArgumentException.class, () -> hesaplar.girisYap("taha", "yanlis"));
         assertThrows(IllegalArgumentException.class, () -> hesaplar.bakiyeYukle(musteri, "taha", 100));
@@ -41,7 +68,10 @@ class KargoAkisTest {
 
         Kargo kargo = sistem.siparisKabulEt(gorevli, siparis.getNumara());
         sistem.kargoIlerlet(gorevli, kargo.getTakipNumarasi());
+        var personel = hesaplar.girisYap("faruk","weghkraldır");
+        sistem.kuryeAta(personel,kargo.getTakipNumarasi(),sistem.kuryeOner(personel));
         sistem.kargoIlerlet(gorevli, kargo.getTakipNumarasi());
+        sistem.zimmetAl(hesaplar.girisYap("ece","kurye123"),kargo.getTakipNumarasi());
         assertThrows(IllegalArgumentException.class,
             () -> sistem.kargoIlerlet(gorevli, kargo.getTakipNumarasi(), "0000", "Teslim Alan"));
         assertEquals(KargoDurumu.DAGITIMDA, kargo.getDurum());

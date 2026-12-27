@@ -34,6 +34,6 @@ public class KisiselBilgiMaskeleyici {
             } else if (Character.isWhitespace(harf)) sonuc.append(' ');
             else sonuc.append('*');
         }
-        return sonuc + " / Malatya";
+        return sonuc + " / "+Sube.adresten(adres).il();
     }
 }

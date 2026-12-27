@@ -15,6 +15,8 @@ public class HalkaAcikTakipGorunumu {
         if (!kargo.getSubeBeklemeBilgisi().isEmpty()) {
             System.out.println("  Şube süresi    " + kargo.getSubeBeklemeBilgisi());
         }
+        if (!kargo.kapandiMi()) System.out.println("  Kalan          " + KargoSistemi.mesafe(kargo,rota) + " · " + kargo.kalanSure());
+        if (kargo.getKurye() != null) System.out.println("  Kurye          " + maskeleyici.ad(kargo.getKurye().ad()) + " · " + kargo.getKurye().arac());
         int tamamlanan = kargo.getKonumSirasi() * 5;
         System.out.println("  İlerleme       [" + "━".repeat(tamamlanan)
             + "┄".repeat(20 - tamamlanan) + "]  %" + (kargo.getKonumSirasi() * 25));
@@ -39,11 +41,13 @@ public class HalkaAcikTakipGorunumu {
         }
     }
 
-    private String guvenliAciklama(KargoHareketi hareket) {
+    static String guvenliAciklama(KargoHareketi hareket) {
         String aciklama = hareket.getAciklama();
         if (aciklama.startsWith("Teslim alan:")) return "Teslim tamamlandı.";
         if (aciklama.startsWith("Teslim edilemedi:")) return "Teslim edilemedi.";
         if (aciklama.startsWith("Teslimat tercihi:")) return "Teslimat tercihi değiştirildi.";
+        if (hareket.getDurum() == KargoDurumu.IADE_YOLUNDA || hareket.getDurum() == KargoDurumu.IADE_EDILDI
+                || aciklama.equals("Teslimat doğrulanmadı. Kargo üç gün şubede bekleyecek.")) return aciklama;
         if (aciklama.equals("Yeniden dağıtıma çıkarıldı.")) return aciklama;
         if (aciklama.equals("Konuma ulaştı.") || aciklama.equals("Kargo kaydı oluşturuldu.")
                 || aciklama.equals("Şubeye ulaştı. Üç gün içinde teslim alınabilir.")) return aciklama;

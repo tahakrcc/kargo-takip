@@ -1,7 +1,11 @@
 public abstract class Kullanici implements java.io.Serializable {
     private static final long serialVersionUID = 1L;
     private final String ad;
-    private final String telefon;
+    private String telefon;
+
+    void telefonTasi(String eski, String yeni) {
+        if (telefon.equals(eski)) telefon = yeni;
+    }
 
     protected Kullanici(String ad, String telefon) {
         this.ad = ad;

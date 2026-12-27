@@ -17,7 +17,7 @@ public class KargoHareketi implements java.io.Serializable {
         this.durum = durum;
         this.konum = konum;
         this.aciklama = aciklama;
-        this.zaman = LocalDateTime.now();
+        this.zaman = SunumSaati.simdi();
     }
 
     public KargoDurumu getDurum() {

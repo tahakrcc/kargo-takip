@@ -1,35 +1,33 @@
-import javax.swing.JPanel;
-import java.awt.Color;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
+import javax.swing.*;
+import java.awt.*;
 
 public class YuvarlakKart extends JPanel {
-    private Color dolgu = Color.WHITE;
-
     public YuvarlakKart() {
         setOpaque(false);
-        setBorder(javax.swing.BorderFactory.createEmptyBorder(20, 22, 22, 22));
-    }
-
-    @Override
-    public void setBackground(Color renk) {
-        super.setBackground(renk);
-        dolgu = renk;
-        repaint();
+        setBackground(Color.WHITE);
+        setAlignmentX(LEFT_ALIGNMENT);
+        setBorder(BorderFactory.createEmptyBorder(17,21,21,21));
     }
 
     @Override
     protected void paintComponent(Graphics grafik) {
         Graphics2D g = (Graphics2D) grafik.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setColor(new Color(24, 49, 78, 12));
-        g.fillRoundRect(2, 4, getWidth() - 4, getHeight() - 5, 19, 19);
-        g.setColor(dolgu == null ? Color.WHITE : dolgu);
-        g.fillRoundRect(0, 0, getWidth() - 2, getHeight() - 6, 19, 19);
-        g.setColor(ArayuzStili.CIZGI);
-        g.drawRoundRect(0, 0, getWidth() - 3, getHeight() - 7, 19, 19);
+        int w=getWidth()-5, h=getHeight()-8;
+        g.setColor(new Color(12,49,57,7));
+        g.fillRoundRect(0,4,w+4,h+2,36,36);
+        g.setColor(new Color(12,49,57,10));
+        g.fillRoundRect(1,3,w+2,h,34,34);
+        boolean koyu=ArayuzStili.KOYU.equals(getBackground());
+        g.setPaint(koyu ? new GradientPaint(0,0,ArayuzStili.KOYU,w,h,new Color(0x007668)) : getBackground());
+        g.fillRoundRect(2,1,w,h,32,32);
+        if (koyu) {
+            g.setColor(new Color(255,255,255,26));
+            for(int i=0;i<6;i++) g.drawArc(w-260+i*15,8+i*7,230-i*20,h*2,35,120);
+        } else {
+            g.setColor(ArayuzStili.CIZGI);
+            g.drawRoundRect(2,1,w,h,32,32);
+        }
         g.dispose();
-        super.paintComponent(grafik);
     }
 }

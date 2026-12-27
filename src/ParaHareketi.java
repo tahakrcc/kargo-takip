@@ -5,7 +5,7 @@ public class ParaHareketi implements java.io.Serializable {
     private static final long serialVersionUID = 1L;
     private final String aciklama;
     private final int tutar;
-    private final LocalDateTime zaman = LocalDateTime.now();
+    private final LocalDateTime zaman = SunumSaati.simdi();
 
     public ParaHareketi(String aciklama, int tutar) {
         this.aciklama = aciklama;

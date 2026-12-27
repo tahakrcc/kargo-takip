@@ -3,9 +3,9 @@ public class TerminalGorunumu {
         && System.getenv("NO_COLOR") == null
         && !"dumb".equals(System.getenv("TERM"));
     private static final String SIFIRLA = "\u001b[0m";
-    private static final String MAVI = "\u001b[38;2;91;153;255m";
+    private static final String MAVI = "\u001b[38;2;90;218;201m";
     private static final String YESIL = "\u001b[38;2;91;210;157m";
-    private static final String SARI = "\u001b[38;2;255;196;93m";
+    private static final String SARI = "\u001b[38;2;255;180;110m";
     private static final String GRI = "\u001b[38;2;148;163;184m";
     private static final String BEYAZ = "\u001b[1;38;2;237;243;255m";
 
@@ -15,7 +15,7 @@ public class TerminalGorunumu {
 
     public static void anaBaslik(String altBaslik) {
         String sol = "  TK  KARGO";
-        String sag = "KARGO TAKİP SİSTEMİ  ";
+        String sag = SunumSaati.aktif() ? "SUNUM  ·  " + SunumSaati.tarih() + "  " : "KARGO TAKİP SİSTEMİ  ";
         String bosluk = " ".repeat(70 - sol.length() - sag.length());
         System.out.println(renk("╭──────────────────────────────────────────────────────────────────────╮", MAVI));
         System.out.println(renk("│", MAVI) + renk(sol, BEYAZ)

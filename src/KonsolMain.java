@@ -1,9 +1,10 @@
 public class KonsolMain {
     public static void main(String[] args) {
-        VeriDeposu depo = new VeriDeposu(java.nio.file.Path.of("veri", "kayit.dat"));
         try {
-            UygulamaVerisi veri = depo.yukle();
-            depo.kaydet(veri);
+            boolean sunum = java.util.Arrays.asList(args).contains("--sunum");
+            VeriDeposu depo = sunum ? null : VeriDeposu.ortak();
+            UygulamaVerisi veri = sunum ? SunumSaati.ornekler() : depo.yukle();
+            if (!sunum) depo.kaydet(veri);
             new KonsolUygulamasi(veri.getKargoSistemi(), veri.getHesapServisi(), depo, args).baslat();
         } catch (java.io.IOException hata) {
             System.err.println("Kayıt dosyası açılamadı: " + hata.getMessage());

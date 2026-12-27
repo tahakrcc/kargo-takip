@@ -2,6 +2,8 @@ import java.util.List;
 
 public class Siparis implements java.io.Serializable {
     private static final long serialVersionUID = 1L;
+    private Paket paket;
+    public Paket getPaket() { return paket == null ? Paket.standart() : paket; }
     private final String numara;
     private final Hesap hesap;
     private final List<SepetKalemi> kalemler;
@@ -11,6 +13,17 @@ public class Siparis implements java.io.Serializable {
     private final double agirlikKg;
     private SiparisDurumu durum;
     private String takipNumarasi;
+    private int indirim;
+    private final java.time.LocalDateTime tarih = SunumSaati.simdi();
+
+    public java.time.LocalDateTime getTarih() { return tarih; }
+    public int getIndirim() { return indirim; }
+    void fiyatlandir(Paket paket, int indirim) {
+        this.paket = paket;
+        this.indirim = indirim;
+    }
+
+    void iptalEt() { durum = SiparisDurumu.IPTAL; }
 
     public Siparis(String numara, Hesap hesap, List<SepetKalemi> kalemler, Alici alici, int kargoUcreti) {
         if (kalemler == null || kalemler.isEmpty()) throw new IllegalArgumentException("Sipariş boş olamaz.");
@@ -32,11 +45,11 @@ public class Siparis implements java.io.Serializable {
     public List<SepetKalemi> getKalemler() { return kalemler; }
     public int getUrunTutari() { return urunTutari; }
     public int getKargoUcreti() { return kargoUcreti; }
-    public int getGenelToplam() { return urunTutari + kargoUcreti; }
+    public int getGenelToplam() { return urunTutari + kargoUcreti - indirim; }
     public double getAgirlikKg() { return agirlikKg; }
 
     public String getOzet() {
-        return kalemler.stream().map(kalem -> kalem.getUrun().getAd() + " x" + kalem.getAdet())
+        return kalemler.stream().map(kalem -> kalem.getUrunAdi() + " x" + kalem.getAdet())
             .reduce((ilk, ikinci) -> ilk + ", " + ikinci).orElse("");
     }
 
@@ -66,4 +79,13 @@ public class Siparis implements java.io.Serializable {
         }
         this.durum = SiparisDurumu.REDDEDILDI;
     }
+
+    public String toString() {
+        return numara + "  ·  " + getOzet() + (getTakipNumarasi() == null ? "" : "  ·  " + getTakipNumarasi());
+    }
+
+
+    void iadeBaslat() { durum = SiparisDurumu.IADE_YOLUNDA; }
+    void iadeTamamla() { durum = SiparisDurumu.IADE_EDILDI; }
+
 }

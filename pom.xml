@@ -10,6 +10,12 @@
     </properties>
     <build>
         <sourceDirectory>src</sourceDirectory>
+        <resources>
+            <resource>
+                <directory>harita</directory>
+                <targetPath>harita</targetPath>
+            </resource>
+        </resources>
         <testSourceDirectory>test</testSourceDirectory>
         <plugins>
             <plugin>

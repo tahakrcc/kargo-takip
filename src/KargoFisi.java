@@ -5,6 +5,12 @@ import java.nio.file.Path;
 
 public class KargoFisi {
     public String olustur(Kargo kargo, String odemeBilgisi) {
+        return olustur(kargo, odemeBilgisi, false);
+    }
+
+    String olustur(Kargo kargo, String odemeBilgisi, boolean gizle) {
+        String adres = kargo.getAlici().getAdres();
+        if (gizle) adres = new KisiselBilgiMaskeleyici().adres(adres);
         StringBuilder fis = new StringBuilder();
         fis.append("==================================================\n");
         fis.append("                 TK KARGO FİŞİ                    \n");
@@ -14,9 +20,11 @@ public class KargoFisi {
         fis.append("Gönderici      : ").append(kargo.getGonderici().getAd()).append('\n');
         fis.append("Alıcı          : ").append(kargo.getAlici().getAd()).append('\n');
         fis.append("Teslim noktası : ").append(kargo.getTeslimatTercihi() == TeslimatTercihi.SUBEDEN
-            ? "Malatya teslim şubesi" : kargo.getAlici().getAdres()).append('\n');
+            ? kargo.varisSubesi().konum().getAd() : adres).append('\n');
         fis.append("İçerik         : ").append(kargo.getIcerik()).append('\n');
         fis.append("Ağırlık        : ").append(kargo.getAgirlikKg()).append(" kg\n");
+        fis.append("Hizmet         : ").append(kargo.getPaket()).append('\n');
+        if (kargo.getKurye() != null) fis.append("Kurye          : ").append(kargo.getKurye()).append('\n');
         fis.append("Kargo ücreti   : ").append(kargo.getUcret()).append(" TL\n");
         fis.append("Ödeme          : ").append(odemeBilgisi).append('\n');
         fis.append("Güncel durum   : ").append(kargo.getGorunenDurum()).append('\n');
@@ -47,6 +55,7 @@ public class KargoFisi {
         Path klasor = Path.of("fisler");
         Files.createDirectories(klasor);
         Path dosya = klasor.resolve(takipNumarasi + ".txt");
+        javax.imageio.ImageIO.write(KargoEtiketi.olustur(takipNumarasi), "png", klasor.resolve(takipNumarasi + ".png").toFile());
         Files.writeString(dosya, metin, StandardCharsets.UTF_8);
         return dosya.toAbsolutePath();
     }

@@ -16,6 +16,8 @@ classDiagram
     class Urun {
         -int id
         -String ad
+        -Integer stok
+        -boolean arsiv
         -int fiyat
         -double agirlikKg
     }
@@ -23,6 +25,8 @@ classDiagram
         -String numara
         -Hesap hesap
         -List~SepetKalemi~ kalemler
+        -Paket paket
+        -int indirim
         -int urunTutari
         -int kargoUcreti
         -SiparisDurumu durum
@@ -35,6 +39,9 @@ classDiagram
         BEKLIYOR
         KABUL_EDILDI
         REDDEDILDI
+        IPTAL
+        IADE_YOLUNDA
+        IADE_EDILDI
     }
     class Bildirim {
         -String telefon
@@ -54,6 +61,19 @@ classDiagram
         -int teslimatDenemesi
         -String teslimAlan
         -TeslimatTercihi teslimatTercihi
+        -Paket paket
+        -Kurye kurye
+        -Sube cikis
+        -List~Zimmet~ zimmetler
+        +varisSubesi() Sube
+        +depoSubesi() Sube
+        +zimmetli() boolean
+        +zimmetler() List~Zimmet~
+        ~zimmetAl(Kurye, String)
+        ~depoyaDon(String, boolean)
+        -LocalDateTime randevu
+        -int puan
+        -String yorum
         -LocalDateTime subeyeVaris
         ~ilerlet(List~Konum~)
         ~ilerlet(List~Konum~, String)
@@ -70,8 +90,13 @@ classDiagram
         HAZIRLANIYOR
         KABUL_EDILDI
         TRANSFERDE
+        VARIS_SUBESINDE
         DAGITIMDA
         TESLIM_EDILDI
+        TAZMIN
+        IPTAL
+        IADE_YOLUNDA
+        IADE_EDILDI
     }
     class TeslimatTercihi {
         <<enumeration>>
@@ -108,6 +133,13 @@ classDiagram
         -Sepet sepet
         -Cuzdan cuzdan
         -Envanter envanter
+        -String varsayilanAdres
+        -Siparis tekrar
+        +varsayilanSec(String)
+        +sepetAdresi() String
+        +sepetTuru() KargoTuru
+        +gonderilebilirAdet(Urun) int
+        +bakiyeOzeti(int) String
         ~parolaDogruMu(String) boolean
         +sepeteEkle(Urun, int)
         +getSepetKalemleri() List~SepetKalemi~
@@ -119,6 +151,7 @@ classDiagram
     class HesapRolu {
         <<enumeration>>
         MUSTERI
+        KURYE
         GOREVLI
         YONETICI
     }
@@ -126,6 +159,8 @@ classDiagram
         -Map hesaplar
         +girisYap(String, String) Hesap
         +kullaniciOlustur(...) Hesap
+        +kuryeHesabiAc(...) Hesap
+        +ekipDuzenle(...)
         +hesaplariGetir(Hesap) List~Hesap~
         +bakiyeYukle(Hesap, String, int)
     }
@@ -160,7 +195,9 @@ classDiagram
         -int adet
         -int ucret
         -GonderiDurumu durum
-        ~aliciOnayla()
+        -String adres
+        +onayOzeti(String) String
+        ~aliciOnayla(String)
         ~kabulEt(String)
         ~reddet()
         ~teslimEt()
@@ -193,6 +230,9 @@ classDiagram
         KABUL_EDILDI
         REDDEDILDI
         TESLIM_EDILDI
+        IPTAL
+        IADE_YOLUNDA
+        IADE_EDILDI
     }
     class OdemeTipi {
         <<enumeration>>
@@ -212,6 +252,18 @@ classDiagram
         +siparisKabulEt(...)
         +siparisReddet(...)
         +gonderiTalebiOlustur(...)
+        +aliciOnayla(Hesap, String, String)
+        +gunIlerlet(Hesap, int) List~String~
+        +kuryeOner(Hesap) Kurye
+        +kuryeAta(Hesap, String, Kurye)
+        +depo(Hesap, Sube) Depo
+        +depoIslemi(Hesap, Sube, String, DepoIslemi)
+        +gorevler(Hesap) List~Kargo~
+        +zimmetAl(Hesap, String)
+        +kuryeTeslimEt(...)
+        +kuryeTeslimEdemedi(...)
+        +kuryeYenidenDene(...)
+        +bildirimTakipNo(Hesap, Bildirim) String
         +gonderiKabulEt(...)
         +iadeTalebiOlustur(...)
         +iadeKabulEt(...)
@@ -244,6 +296,8 @@ classDiagram
         -Path dosya
         +yukle() UygulamaVerisi
         +kaydet(UygulamaVerisi)
+        ~yedekle(Hesap, UygulamaVerisi) Path
+        ~geriYukle(Hesap, UygulamaVerisi) UygulamaVerisi
     }
     class KonsolUygulamasi
     class ParolaGirisi
@@ -314,7 +368,131 @@ classDiagram
     UygulamaPenceresi --> HaritaPaneli
     UygulamaPenceresi --> UrunGorseli
     HaritaPaneli --> Konum
+    class KargoTuru {
+        <<abstract>>
+        +ekUcret(Tarife) int
+        +varis(LocalDateTime) LocalDateTime
+    }
+    KargoTuru <|-- StandartKargo
+    KargoTuru <|-- EkspresKargo
+    KargoTuru <|-- AyniGunKargo
+    Urun --> Kutu
+    Kutu ..> Paket
+    Paket --> KargoTuru
+    Kargo --> Paket
+    GonderiTalebi --> Paket
+    Siparis --> Paket
+    Kargo --> Kurye
+    class Kurye {
+        +ad() String
+        +arac() String
+        +plaka() String
+    }
+    class Sube {
+        <<enumeration>>
+        MERKEZ
+        YESILYURT
+        BATTALGAZI
+        ELAZIG
+        ANKARA
+        ISTANBUL
+        +konum() Konum
+        ~adresten(String) Sube
+        ~teslimNoktasi(String) Konum
+    }
+    class Depo {
+        +sube() Sube
+        +stok() List~Kargo~
+        +gelen() List~Kargo~
+        +sahada() List~Kargo~
+        +agirlik() double
+    }
+    class DepoIslemi {
+        <<enumeration>>
+        KABUL
+        SEVK
+        VARIS
+        GERI_AL
+    }
+    class Zimmet {
+        +zaman() LocalDateTime
+        +sube() Sube
+        +kurye() Kurye
+        +islem() String
+        +yapan() String
+    }
+    Kargo *-- Zimmet
+    Zimmet --> Sube
+    Zimmet --> Kurye
+    KargoSistemi ..> Depo
+    KargoSistemi ..> DepoIslemi
+    Depo --> Sube
+    Depo --> Kargo
+    Hesap --> Kurye
+    Kargo --> Sube
+    Sube --> Konum
+    KargoSistemi *-- Yonetim
+    Yonetim o-- Kurye
+    Yonetim *-- Tarife
+    Yonetim *-- DestekTalebi
+    DestekTalebi --> Hesap
+    SatisRaporu --> KargoSistemi
+    KargoFisi --> KargoEtiketi
+    KargoEtiketi --> TakipKaresi
+    UygulamaPenceresi --> GelirGrafigi
+    UygulamaPenceresi --> AdresFormu
+    AdresFormu ..> Adres
+    Hesap ..> Adres
+    KargoSistemi ..> SunumSaati
+    Kargo ..> SunumSaati
+    Kargo ..> Randevu
+    UygulamaPenceresi ..> Randevu
+    KonsolUygulamasi ..> Randevu
+    KonsolUygulamasi ..> Iletisim
+    KonsolUygulamasi ..> Adres
+    UygulamaPenceresi --> PaketSecimi
+    UygulamaPenceresi --> TakipOzeti
+    Main --> VeriDeposu
     Main --> GirisPenceresi
     GirisPenceresi --> UygulamaPenceresi
     GirisPenceresi --> HesapServisi
+    KargoSistemi *-- Filo
+    KargoSistemi *-- RafSistemi
+    KargoSistemi *-- Dagitim
+    KargoSistemi *-- AlimServisi
+    KargoSistemi *-- Olaylar
+    KargoSistemi *-- Kasa
+    KargoSistemi *-- Mesai
+    KargoSistemi *-- Finans
+    KargoSistemi *-- TeslimBelgesi
+    KargoSistemi *-- Simulasyon
+    Simulasyon ..> SunumSaati
+    UygulamaPenceresi --> CanliHarita
+    CanliHarita --> Simulasyon
+    KargoSistemi *-- CanliAkis
+    CanliHarita --> HaritaPaneli
+    TakipOzeti --> HaritaPaneli
+    HaritaPaneli --> CanliAkis
+    HaritaPaneli --> HaritaZemini
+    UygulamaPenceresi --> KuryeRotasi
+    UygulamaPenceresi --> KuryeDurakListesi
+    KuryeDurakListesi --> HaritaPaneli
+    HaritaPaneli --> KuryeIsaretleri
+    KuryeIsaretleri --> KuryeRotasi
+    KuryeRotasi --> Simulasyon
+    CanliAkis --> Simulasyon
+    CanliAkis --> YolServisi
+    YolServisi --> YolRotasi
+    UygulamaPenceresi --> OperasyonPaneli
+    OperasyonPaneli --> OperasyonMenu
+    KonsolUygulamasi --> OperasyonMenu
+    OperasyonMenu --> KargoSistemi
+    OperasyonMenu ..> Belge
+    OperasyonMenu ..> VeriDeposu
+    Filo --> Kurye
+    RafSistemi --> Sube
+    Dagitim ..> Kargo
+    Mesai ..> Kurye
+    Finans ..> Olaylar
+    Kasa ..> AlimServisi
 ```
