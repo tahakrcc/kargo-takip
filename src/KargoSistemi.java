@@ -13,11 +13,18 @@ public class KargoSistemi implements KargoIslemleri, java.io.Serializable {
     private final Map<String, IadeTalebi> iadeler = new LinkedHashMap<>();
     private final List<Bildirim> bildirimler = new ArrayList<>();
     private Yonetim yonetim;
-
-    public Yonetim yonetim() {
-        if (yonetim == null) yonetim = new Yonetim();
-        return yonetim;
-    }
+    private Filo filo;
+    private RafSistemi raflar;
+    private Dagitim dagitim;
+    private AlimServisi alim;
+    private Olaylar olaylar;
+    private Kasa kasa;
+    private Mesai mesai;
+    private transient CanliAkis akis;
+    private transient Simulasyon sim;
+    private Finans finans;
+    private TeslimBelgesi belge;
+    private transient BildirimMerkezi merkez;
 
     private List<Urun> urunler = List.of(
         new Urun(1, "Kulaklık", "Günlük kullanım için", 799, 0.4),
@@ -172,35 +179,59 @@ public class KargoSistemi implements KargoIslemleri, java.io.Serializable {
             .toList();
     }
 
+    private BildirimMerkezi bildirimMerkezi() {
+        if (merkez == null) merkez = new BildirimMerkezi(this, kargolar, bildirimler);
+        return merkez;
+    }
+
     public List<Bildirim> bildirimleriGetir(Hesap hesap) {
-        if (hesap == null) throw new IllegalArgumentException("Önce giriş yapın.");
-        gecikmeleriKontrolEt(SunumSaati.simdi());
-        kargolar.values().stream().filter(k -> k.zimmetli() && k.getAlici().getTelefon().equals(hesap.getTelefon()))
-            .map(Kargo::getKurye).distinct().forEach(this::yaklasmalariKontrolEt);
-        List<Bildirim> sonuc = new ArrayList<>();
-        for (Bildirim bildirim : bildirimler) {
-            if (bildirim.getTelefon().equals(hesap.getTelefon())) {
-                sonuc.add(bildirim);
-            }
-        }
-        return List.copyOf(sonuc);
+        return bildirimMerkezi().bildirimleriGetir(hesap);
     }
 
     public int okunmamisBildirimSayisi(Hesap hesap) {
-        if (hesap == null) throw new IllegalArgumentException("Önce giriş yapın.");
-        return (int) bildirimleriGetir(hesap).stream().filter(b -> !b.okunduMu()).count();
+        return bildirimMerkezi().okunmamisBildirimSayisi(hesap);
     }
 
     public void bildirimiOku(Hesap hesap, int sira) {
-        if (hesap == null) throw new IllegalArgumentException("Önce giriş yapın.");
-        List<Bildirim> liste = bildirimleriGetir(hesap);
-        if (sira < 1 || sira > liste.size()) throw new IllegalArgumentException("Bildirim numarası geçersiz.");
-        liste.get(sira - 1).okunduIsaretle();
+        bildirimMerkezi().bildirimiOku(hesap, sira);
     }
 
     public void tumBildirimleriOku(Hesap hesap) {
-        if (hesap == null) throw new IllegalArgumentException("Önce giriş yapın.");
-        for (Bildirim bildirim : bildirimleriGetir(hesap)) bildirim.okunduIsaretle();
+        bildirimMerkezi().tumBildirimleriOku(hesap);
+    }
+
+    void kargoBildir(Kargo kargo, String mesaj) {
+        bildirimMerkezi().kargoBildir(kargo, mesaj);
+    }
+
+    boolean bildirimleriKontrolEt(java.time.LocalDateTime simdi) {
+        return bildirimMerkezi().bildirimleriKontrolEt(simdi);
+    }
+
+    void yaklasmalariKontrolEt(Kurye kurye) {
+        bildirimMerkezi().yaklasmalariKontrolEt(kurye);
+    }
+
+    List<TelefonBildirimi> telefonBildirimleri(HesapServisi hesaplar) {
+        return bildirimMerkezi().telefonBildirimleri(hesaplar);
+    }
+
+    int bildirimSayisi() { return bildirimler.size(); }
+
+    Bildirim yeniYaklasma(Hesap hesap, int baslangic) {
+        return bildirimMerkezi().yeniYaklasma(hesap, baslangic);
+    }
+
+    boolean yaklasmaGuncel(Hesap hesap, Bildirim b) {
+        return bildirimMerkezi().yaklasmaGuncel(hesap, b);
+    }
+
+    boolean gecikmeleriKontrolEt(java.time.LocalDateTime simdi) {
+        return bildirimMerkezi().gecikmeleriKontrolEt(simdi);
+    }
+
+    public String bildirimTakipNo(Hesap h, Bildirim b) {
+        return bildirimMerkezi().bildirimTakipNo(h, b);
     }
 
     public Kargo siparisKabulEt(Gorevli gorevli, String siparisNumarasi) {
@@ -558,50 +589,79 @@ public class KargoSistemi implements KargoIslemleri, java.io.Serializable {
         olaylar().kontrol(kargo);
         if (kargo.subeSuresiDoldu() || kargo.getDurum() == KargoDurumu.IADE_YOLUNDA) {
             if (teslimKodu != null) throw new IllegalStateException("Teslim alma süresi doldu. Kargo iade edilmeli.");
-            geriGonder(kargo,gorevli);
+            geriGonder(kargo, gorevli);
             return;
         }
         IadeTalebi iade = iadeBulKargodan(kargo);
-        String kod = iade != null && kargo.getDurum() == KargoDurumu.DAGITIMDA && teslimKodu == null
-            ? kargo.getTeslimKodu() : teslimKodu;
-        if(kargo.getDurum()==KargoDurumu.HAZIRLANIYOR) raflar().yerKontrol(kargo.cikisSubesi());
-        if(kargo.getDurum()==KargoDurumu.TRANSFERDE) raflar().yerKontrol(kargo.varisSubesi());
-        if (kargo.getDurum()==KargoDurumu.DAGITIMDA && teslimAlan!=null) dagitim().kontrol(kargo,teslimAlan);
-        if(kargo.getDurum()==KargoDurumu.KABUL_EDILDI) mesai().kontrol(kargo.cikisSubesi());
-        if(kargo.getDurum()==KargoDurumu.DAGITIMDA && !kargo.zimmetli() && !dagitim().dolapta(kargo))
-            mesai().kontrol(kargo.varisSubesi());
+        if (iade != null && kargo.getDurum() == KargoDurumu.DAGITIMDA && teslimKodu == null) {
+            teslimKodu = kargo.getTeslimKodu();
+        }
+
+        String alan = teslimAlan == null ? kargo.getAlici().getAd() : teslimAlan;
+        hareketiKontrolEt(kargo, teslimAlan);
+        if (kargo.getDurum() == KargoDurumu.DAGITIMDA) belge().kontrol(kargo, alan);
+        kargo.ilerlet(getRota(kargo), teslimKodu, alan);
+        hareketiKaydet(kargo, gorevli, takipNumarasi);
+        if (kargo.getDurum() == KargoDurumu.TESLIM_EDILDI) {
+            teslimatiTamamla(kargo, iade);
+        }
+        durumuBildir(kargo);
+    }
+
+    private void hareketiKontrolEt(Kargo kargo, String teslimAlan) {
+        switch (kargo.getDurum()) {
+            case HAZIRLANIYOR -> raflar().yerKontrol(kargo.cikisSubesi());
+            case KABUL_EDILDI -> mesai().kontrol(kargo.cikisSubesi());
+            case TRANSFERDE -> raflar().yerKontrol(kargo.varisSubesi());
+            case DAGITIMDA -> {
+                if (teslimAlan != null) dagitim().kontrol(kargo, teslimAlan);
+                if (!kargo.zimmetli() && !dagitim().dolapta(kargo)) {
+                    mesai().kontrol(kargo.varisSubesi());
+                }
+            }
+            default -> {}
+        }
         filo().hareket(kargo);
         kasa().kontrol(kargo);
-        if(kargo.getDurum()==KargoDurumu.DAGITIMDA) belge().kontrol(kargo,teslimAlan==null?kargo.getAlici().getAd():teslimAlan);
-        kargo.ilerlet(getRota(kargo), kod, teslimAlan == null ? kargo.getAlici().getAd() : teslimAlan);
-        if (kargo.getDurum()!=KargoDurumu.TRANSFERDE) filo().indir(kargo);
-        kargo.zimmetKaydet(kargo.getGorunenDurum(),gorevli.getAd());
+    }
+
+    private void hareketiKaydet(Kargo kargo, Gorevli gorevli, String takipNumarasi) {
+        if (kargo.getDurum() != KargoDurumu.TRANSFERDE) filo().indir(kargo);
+        kargo.zimmetKaydet(kargo.getGorunenDurum(), gorevli.getAd());
         yonetim().kaydet(gorevli.getAd(), takipNumarasi + " · " + kargo.getGorunenDurum());
-        if (kargo.getDurum() == KargoDurumu.TESLIM_EDILDI) {
-            if (sim!=null && kargo.getKurye()!=null) sim.teslimEdildi(kargo);
-            kasa().tamamla(kargo);
-            for (Siparis siparis : siparisler.values()) {
-                if (kargo.getTakipNumarasi().equals(siparis.getTakipNumarasi())) {
-                    for (SepetKalemi kalem : siparis.getKalemler()) {
-                        siparis.getHesap().envantereEkle(kalem.getUrun(), kalem.getAdet());
-                    }
-                }
-            }
-            for (GonderiTalebi talep : gonderiler.values()) {
-                if (kargo.getTakipNumarasi().equals(talep.getTakipNumarasi())) {
-                    talep.getAlici().envantereEkle(talep.getUrun(), talep.getAdet());
-                    talep.teslimEt();
-                }
-            }
-            if (iade != null) {
-                iade.getSiparis().getHesap().paraYukle(iade.getIadeTutari(),
-                    iade.getNumara() + " tamamlanan iade");
-                iade.tamamla();
-                stokIade(iade.getSiparis());
-                bildirimler.add(new Bildirim(iade.getSiparis().getHesap().getTelefon(), iade.getNumara()
-                    + " tamamlandı. " + iade.getIadeTutari() + " TL cüzdanınıza iade edildi."));
+    }
+
+    private void teslimatiTamamla(Kargo kargo, IadeTalebi iade) {
+        if (sim != null && kargo.getKurye() != null) sim.teslimEdildi(kargo);
+        kasa().tamamla(kargo);
+        envantereEkle(kargo.getTakipNumarasi());
+        if (iade != null) iadeyiTamamla(iade);
+    }
+
+    private void envantereEkle(String takipNumarasi) {
+        for (Siparis siparis : siparisler.values()) {
+            if (!takipNumarasi.equals(siparis.getTakipNumarasi())) continue;
+            for (SepetKalemi kalem : siparis.getKalemler()) {
+                siparis.getHesap().envantereEkle(kalem.getUrun(), kalem.getAdet());
             }
         }
+        for (GonderiTalebi talep : gonderiler.values()) {
+            if (!takipNumarasi.equals(talep.getTakipNumarasi())) continue;
+            talep.getAlici().envantereEkle(talep.getUrun(), talep.getAdet());
+            talep.teslimEt();
+        }
+    }
+
+    private void iadeyiTamamla(IadeTalebi iade) {
+        Hesap musteri = iade.getSiparis().getHesap();
+        musteri.paraYukle(iade.getIadeTutari(), iade.getNumara() + " tamamlanan iade");
+        iade.tamamla();
+        stokIade(iade.getSiparis());
+        bildirimler.add(new Bildirim(musteri.getTelefon(), iade.getNumara()
+            + " tamamlandı. " + iade.getIadeTutari() + " TL cüzdanınıza iade edildi."));
+    }
+
+    private void durumuBildir(Kargo kargo) {
         String mesaj = kargo.getGorunenDurum();
         if (!kargo.getSubeBeklemeBilgisi().isEmpty())
             mesaj += ". " + kargo.varisSubesi().konum().getAd() + " · " + kargo.getSubeBeklemeBilgisi();
@@ -633,14 +693,6 @@ public class KargoSistemi implements KargoIslemleri, java.io.Serializable {
         kargo.zimmetKaydet("Yeniden dağıtım",gorevli.getAd());
         kargoBildir(kargo, "Yeniden dağıtıma çıkarıldı");
         yaklasmalariKontrolEt(kargo.getKurye());
-    }
-
-    void kargoBildir(Kargo kargo, String mesaj) {
-        String tamMesaj = kargo.getTakipNumarasi() + ": " + mesaj;
-        bildirimler.add(new Bildirim(kargo.getAlici().getTelefon(), tamMesaj));
-        if (!kargo.getGonderici().getTelefon().equals(kargo.getAlici().getTelefon())) {
-            bildirimler.add(new Bildirim(kargo.getGonderici().getTelefon(), tamMesaj));
-        }
     }
 
     List<Kargo> kargolariGetir() {
@@ -821,15 +873,23 @@ public class KargoSistemi implements KargoIslemleri, java.io.Serializable {
         return h.getKurye();
     }
 
-    public List<Kargo> gorevler(Hesap h) {
-        Kurye kurye = ekipUyesi(h);
-        return kargolar.values().stream().filter(k -> kurye.equals(k.getKurye()) && !k.kapandiMi()).toList();
+    public List<Kargo> gorevler(Hesap hesap) {
+        Kurye kurye = ekipUyesi(hesap);
+        List<Kargo> liste = new ArrayList<>();
+        for (Kargo kargo : kargolar.values()) {
+            if (kurye.equals(kargo.getKurye()) && !kargo.kapandiMi()) {
+                liste.add(kargo);
+            }
+        }
+        return List.copyOf(liste);
     }
 
-    private Kargo gorev(Hesap h, String barkod) {
+    Kargo gorevBul(Hesap hesap, String barkod) {
         String no = new TakipBaglantisi().numara(barkod);
-        return gorevler(h).stream().filter(k -> k.getTakipNumarasi().equals(no)).findFirst()
-            .orElseThrow(() -> new IllegalArgumentException("Bu gönderi görev listenizde yok."));
+        for (Kargo kargo : gorevler(hesap)) {
+            if (kargo.getTakipNumarasi().equals(no)) return kargo;
+        }
+        throw new IllegalArgumentException("Bu gönderi görev listenizde yok.");
     }
 
     private void zimmeteVer(Kargo k, Kurye kurye, String yapan) {
@@ -844,11 +904,11 @@ public class KargoSistemi implements KargoIslemleri, java.io.Serializable {
     }
 
     public void zimmetAl(Hesap h, String barkod) {
-        zimmeteVer(gorev(h,barkod),h.getKurye(),h.getAd());
+        zimmeteVer(gorevBul(h, barkod),h.getKurye(),h.getAd());
     }
 
     private Kargo zimmetKontrol(Hesap h, String no) {
-        Kargo k = gorev(h,no);
+        Kargo k = gorevBul(h, no);
         if (!k.zimmetli()) throw new IllegalStateException("Önce depodan zimmete alın.");
         return k;
     }
@@ -895,69 +955,6 @@ public class KargoSistemi implements KargoIslemleri, java.io.Serializable {
         k.degerlendir(puan, yorum);
     }
 
-    boolean bildirimleriKontrolEt(java.time.LocalDateTime simdi) {
-        int once = bildirimler.size();
-        gecikmeleriKontrolEt(simdi);
-        kargolar.values().stream().filter(Kargo::zimmetli).map(Kargo::getKurye).distinct()
-            .forEach(this::yaklasmalariKontrolEt);
-        return bildirimler.size() != once;
-    }
-
-    void yaklasmalariKontrolEt(Kurye kurye) {
-        if (kurye == null) return;
-        var duraklar = sim().duraklar(kurye);
-        for (int i = 0; i < duraklar.size() && i <= 3; i++) {
-            Kargo k = duraklar.get(i);
-            if (sim().beklemede(k)) break;
-            Bildirim yeni = k.yaklasmaBildirimi(i);
-            if (yeni != null) bildirimler.add(yeni);
-        }
-    }
-
-    List<TelefonBildirimi> telefonBildirimleri(HesapServisi hesaplar) {
-        if (SunumSaati.aktif()) return List.of();
-        var bagli = hesaplar.bagliTelefonlar();
-        if (bagli.isEmpty()) return List.of();
-        var sonuc = new ArrayList<TelefonBildirimi>();
-        for (Bildirim b : bildirimler) {
-            if (b.oncekiTeslimat() == null) continue;
-            Hesap h = bagli.get(b.getTelefon());
-            if (h == null) continue;
-            var ileti = h.telefonaHazirla(b);
-            if (ileti != null && yaklasmaGuncel(h, b)) sonuc.add(ileti);
-        }
-        return List.copyOf(sonuc);
-    }
-
-    int bildirimSayisi() { return bildirimler.size(); }
-
-    Bildirim yeniYaklasma(Hesap hesap, int baslangic) {
-        for (int i = bildirimler.size() - 1; i >= baslangic; i--) {
-            Bildirim b = bildirimler.get(i);
-            if (b.ekrandaGosterilsin() && yaklasmaGuncel(hesap, b)) return b;
-        }
-        return null;
-    }
-
-    boolean yaklasmaGuncel(Hesap hesap, Bildirim b) {
-        Kargo k = kargolar.get(bildirimTakipNo(hesap, b));
-        if (k == null || !k.guncelYaklasma(b)) return false;
-        var rota = sim().duraklar(k.getKurye());
-        int onceki = b.oncekiTeslimat();
-        return rota.indexOf(k) == onceki && rota.subList(0, onceki + 1).stream().noneMatch(sim()::beklemede);
-    }
-
-    boolean gecikmeleriKontrolEt(java.time.LocalDateTime simdi) {
-        boolean degisti = false;
-        for (Kargo k : kargolar.values()) {
-            if (k.gecikmeVar(simdi)) {
-                kargoBildir(k, "Tahmini teslimat saati geçti. Yeni hareketler takip ekranına yansıyacak.");
-                degisti = true;
-            }
-        }
-        return degisti;
-    }
-
     public String mesafe(Kargo k) { return mesafe(k, getRota(k)); }
 
     public static String mesafe(Kargo k, List<Konum> yol) {
@@ -987,7 +984,6 @@ public class KargoSistemi implements KargoIslemleri, java.io.Serializable {
         bildirimler.add(yonetim().yanitla(h, talep, yanit));
     }
 
-
     boolean elleKayit(Kargo k) {
         String no = k.getTakipNumarasi();
         return alim().kaynak(k)==null && !iadeKargosuMu(k) && siparisler.values().stream().noneMatch(s -> no.equals(s.getTakipNumarasi()))
@@ -1004,23 +1000,10 @@ public class KargoSistemi implements KargoIslemleri, java.io.Serializable {
         yonetim().kaydet(h.getAd(),no + " iptal edildi");
     }
 
-
     public Kurye kuryeOner(Hesap personel) {
         return yonetim().ekip(personel).stream().filter(filo()::uygun).min(java.util.Comparator.comparingLong(kurye ->
             kargolar.values().stream().filter(k -> !k.kapandiMi() && kurye.equals(k.getKurye())).count())).orElse(null);
     }
-
-    public String bildirimTakipNo(Hesap h, Bildirim b) {
-        if (b == null || !b.getTelefon().equals(h.getTelefon())) return null;
-        var arama = java.util.regex.Pattern.compile("TK-[0-9]+").matcher(b.getMesaj());
-        while (arama.find()) {
-            Kargo k = kargolar.get(arama.group());
-            if (k != null && (h.getTelefon().equals(k.getAlici().getTelefon())
-                    || h.getTelefon().equals(k.getGonderici().getTelefon()))) return k.getTakipNumarasi();
-        }
-        return null;
-    }
-
 
     boolean iadeUygun(Siparis s) {
         return s.getTakipNumarasi() != null && kargoBul(s.getTakipNumarasi()).getDurum() == KargoDurumu.TESLIM_EDILDI
@@ -1028,20 +1011,20 @@ public class KargoSistemi implements KargoIslemleri, java.io.Serializable {
             && s.getKalemler().stream().allMatch(k -> s.getHesap().getEnvanterAdet(k.getUrun()) >= k.getAdet());
     }
 
-
     public List<String> gunIlerlet(Hesap yonetici, int gun) {
         Yonetim.yetki(yonetici);
         if (gun < 1 || gun > 30) throw new IllegalArgumentException("1 ile 30 arasında gün seçin.");
-        Gorevli gorevli = new Gorevli(yonetici.getAd(),yonetici.getTelefon());
+        Gorevli gorevli = new Gorevli(yonetici.getAd(), yonetici.getTelefon());
         List<String> sonuc = new ArrayList<>();
-        for (int i=0; i<gun; i++) {
+        for (int i = 0; i < gun; i++) {
             SunumSaati.ileri();
-            for (Kargo k : kargolar.values()) {
-                if (k.kapandiMi()) continue;
-                String degisim;
-                try { degisim=gunuIsle(k,gorevli,yonetici); }
-                catch (IllegalStateException hata) { degisim="Bekliyor · "+hata.getMessage(); }
-                if (degisim != null) sonuc.add(SunumSaati.tarih().substring(0,5) + "  " + k.getTakipNumarasi() + "  ·  " + degisim);
+            for (Kargo kargo : kargolar.values()) {
+                if (kargo.kapandiMi()) continue;
+                String degisim = gunuIsle(kargo, gorevli, yonetici);
+                if (degisim != null) {
+                    String tarih = SunumSaati.tarih().substring(0, 5);
+                    sonuc.add(tarih + "  " + kargo.getTakipNumarasi() + "  ·  " + degisim);
+                }
             }
         }
         yonetim().kaydet(yonetici.getAd(), "Sunum " + gun + " gün ilerletildi.");
@@ -1049,46 +1032,59 @@ public class KargoSistemi implements KargoIslemleri, java.io.Serializable {
         return List.copyOf(sonuc);
     }
 
-    private String gunuIsle(Kargo k, Gorevli gorevli, Hesap yonetici) {
-        String no = k.getTakipNumarasi();
-        olaylar().kontrol(k);
-        if (k.subeSuresiDoldu() || k.getDurum() == KargoDurumu.IADE_YOLUNDA) {
-            return geriGonder(k,gorevli);
-        }
-        if (k.getDurum() == KargoDurumu.DAGITIMDA) {
-            filo().hareket(k);
-            if (iadeKargosuMu(k)) {
-                if (k.teslimatBasarisizMi() || k.magazaTeslimiBekliyor()) return k.getTahminiTeslimat();
-                kargoIlerlet(gorevli,no);
-                return "Mağazaya ulaştı. Ücret iade edildi.";
+    private String gunuIsle(Kargo kargo, Gorevli gorevli, Hesap yonetici) {
+        try {
+            olaylar().kontrol(kargo);
+            if (kargo.subeSuresiDoldu() || kargo.getDurum() == KargoDurumu.IADE_YOLUNDA) {
+                return geriGonder(kargo, gorevli);
             }
-            if (k.getTeslimatTercihi() == TeslimatTercihi.SUBEDEN) return k.getSubeBeklemeBilgisi();
-            raflar().yerKontrol(k.varisSubesi());
-            k.zimmetKaydet("Şubeye geri alındı", "Sunum · " + gorevli.getAd());
-            temizle(k);
-            k.subeyeBirak(k.varisSubesi().konum().getAd());
-            String mesaj = "Teslimat doğrulanmadı. Şubede 3 gün bekleyecek.";
-            kargoBildir(k,mesaj + " " + k.getSubeBeklemeBilgisi());
-            yonetim().kaydet(gorevli.getAd(),no + " · " + mesaj);
-            return mesaj;
+            if (kargo.getDurum() == KargoDurumu.DAGITIMDA) {
+                return dagitimiKapat(kargo, gorevli);
+            }
+            return dagitimaHazirla(kargo, gorevli, yonetici);
+        } catch (IllegalStateException hata) {
+            return "Bekliyor · " + hata.getMessage();
         }
-        if (k.getDurum() == KargoDurumu.HAZIRLANIYOR) kargoIlerlet(gorevli,no);
-        boolean hazir = k.getDurum() == KargoDurumu.TRANSFERDE || k.getDurum() == KargoDurumu.VARIS_SUBESINDE;
-        if (!hazir) kargoIlerlet(gorevli,no);
-        if (k.randevuBekliyor()) return "Randevu bekleniyor  ·  " + k.getTahminiTeslimat();
-        if (!hazir && SunumSaati.simdi().isBefore(k.sonSaat())) return k.getGorunenDurum();
-        if (k.getDurum() == KargoDurumu.TRANSFERDE) kargoIlerlet(gorevli,no);
-        if (k.getDurum() == KargoDurumu.VARIS_SUBESINDE) {
-            if (k.getKurye() == null) {
-                Kurye secim = dagitim().oner(yonetici,k);
+    }
+
+    private String dagitimiKapat(Kargo kargo, Gorevli gorevli) {
+        String no = kargo.getTakipNumarasi();
+        filo().hareket(kargo);
+        if (iadeKargosuMu(kargo)) {
+            if (kargo.teslimatBasarisizMi() || kargo.magazaTeslimiBekliyor()) return kargo.getTahminiTeslimat();
+            kargoIlerlet(gorevli, no);
+            return "Mağazaya ulaştı. Ücret iade edildi.";
+        }
+        if (kargo.getTeslimatTercihi() == TeslimatTercihi.SUBEDEN) return kargo.getSubeBeklemeBilgisi();
+        raflar().yerKontrol(kargo.varisSubesi());
+        kargo.zimmetKaydet("Şubeye geri alındı", "Sunum · " + gorevli.getAd());
+        temizle(kargo);
+        kargo.subeyeBirak(kargo.varisSubesi().konum().getAd());
+        String mesaj = "Teslimat doğrulanmadı. Şubede 3 gün bekleyecek.";
+        kargoBildir(kargo, mesaj + " " + kargo.getSubeBeklemeBilgisi());
+        yonetim().kaydet(gorevli.getAd(), no + " · " + mesaj);
+        return mesaj;
+    }
+
+    private String dagitimaHazirla(Kargo kargo, Gorevli gorevli, Hesap yonetici) {
+        String no = kargo.getTakipNumarasi();
+        if (kargo.getDurum() == KargoDurumu.HAZIRLANIYOR) kargoIlerlet(gorevli, no);
+        boolean hazir = kargo.getDurum() == KargoDurumu.TRANSFERDE || kargo.getDurum() == KargoDurumu.VARIS_SUBESINDE;
+        if (!hazir) kargoIlerlet(gorevli, no);
+        if (kargo.randevuBekliyor()) return "Randevu bekleniyor  ·  " + kargo.getTahminiTeslimat();
+        if (!hazir && SunumSaati.simdi().isBefore(kargo.sonSaat())) return kargo.getGorunenDurum();
+        if (kargo.getDurum() == KargoDurumu.TRANSFERDE) kargoIlerlet(gorevli, no);
+        if (kargo.getDurum() == KargoDurumu.VARIS_SUBESINDE) {
+            if (kargo.getKurye() == null) {
+                Kurye secim = dagitim().oner(yonetici, kargo);
                 if (secim == null) return "Kurye bekleniyor";
-                kuryeAta(yonetici,no,secim);
+                kuryeAta(yonetici, no,secim);
             }
-            zimmeteVer(k,k.getKurye(),"Sunum · " + yonetici.getAd());
+            zimmeteVer(kargo, kargo.getKurye(),"Sunum · " + yonetici.getAd());
         }
-        if (k.getDurum() != KargoDurumu.DAGITIMDA) return k.getGorunenDurum();
-        if (iadeKargosuMu(k)) return "İade mağazaya gidiyor.";
-        if (k.getTeslimatTercihi() == TeslimatTercihi.SUBEDEN) return "Şubede  ·  " + k.getSubeBeklemeBilgisi();
+        if (kargo.getDurum() != KargoDurumu.DAGITIMDA) return kargo.getGorunenDurum();
+        if (iadeKargosuMu(kargo)) return "İade mağazaya gidiyor.";
+        if (kargo.getTeslimatTercihi() == TeslimatTercihi.SUBEDEN) return "Şubede  ·  " + kargo.getSubeBeklemeBilgisi();
         return "Dağıtımda  ·  4 haneli teslimat kodu bekleniyor.";
     }
 
@@ -1126,71 +1122,94 @@ public class KargoSistemi implements KargoIslemleri, java.io.Serializable {
         return sonuc;
     }
 
+    public Yonetim yonetim() {
+        if (yonetim == null) yonetim = new Yonetim();
+        return yonetim;
+    }
 
-    private Filo filo;
     Filo filo() {
-        if (filo==null) filo=new Filo(this);
+        if (filo == null) filo = new Filo(this);
         return filo;
     }
 
-
-    private RafSistemi raflar;
     RafSistemi raflar() {
-        if (raflar==null) raflar=new RafSistemi(this);
+        if (raflar == null) raflar = new RafSistemi(this);
         return raflar;
     }
 
-
-    private Dagitim dagitim;
-    Dagitim dagitim(){
-        if(dagitim==null) dagitim=new Dagitim(this);
+    Dagitim dagitim() {
+        if (dagitim == null) dagitim = new Dagitim(this);
         return dagitim;
     }
 
-    private AlimServisi alim;
-    AlimServisi alim(){
-        if(alim==null) alim=new AlimServisi(this);
+    AlimServisi alim() {
+        if (alim == null) alim = new AlimServisi(this);
         return alim;
     }
 
-    private Olaylar olaylar;
-    Olaylar olaylar(){
-        if(olaylar==null) olaylar=new Olaylar(this);
+    Olaylar olaylar() {
+        if (olaylar == null) olaylar = new Olaylar(this);
         return olaylar;
     }
-    Hesap sahip(Kargo k){
-        for(var s:siparisler.values()) if(k.getTakipNumarasi().equals(s.getTakipNumarasi())) return s.getHesap();
-        for(var t:gonderiler.values()) if(k.getTakipNumarasi().equals(t.getTakipNumarasi())) return t.getGonderici();
+
+    Hesap sahip(Kargo k) {
+        for (var s : siparisler.values())
+            if (k.getTakipNumarasi().equals(s.getTakipNumarasi())) return s.getHesap();
+        for (var t : gonderiler.values())
+            if (k.getTakipNumarasi().equals(t.getTakipNumarasi())) return t.getGonderici();
         return null;
     }
-    void kapatilanKayip(Kargo k){
-        for(var s:siparisler.values()) if(k.getTakipNumarasi().equals(s.getTakipNumarasi())) s.iptalEt();
-        for(var t:gonderiler.values()) if(k.getTakipNumarasi().equals(t.getTakipNumarasi())) t.iptalEt();
+
+    void kapatilanKayip(Kargo k) {
+        for (var s : siparisler.values())
+            if (k.getTakipNumarasi().equals(s.getTakipNumarasi())) s.iptalEt();
+        for (var t : gonderiler.values())
+            if (k.getTakipNumarasi().equals(t.getTakipNumarasi())) t.iptalEt();
         filo().indir(k);
         k.tazmin();
     }
-    void reddedildi(Kargo k,Hesap h){
-        for(var s:siparisler.values()) if(k.getTakipNumarasi().equals(s.getTakipNumarasi())) s.iadeBaslat();
-        for(var t:gonderiler.values()) if(k.getTakipNumarasi().equals(t.getTakipNumarasi())) t.iadeBaslat();
-        k.zimmetKaydet("Teslim reddi",h.getAd());
+
+    void reddedildi(Kargo k, Hesap h) {
+        for (var s : siparisler.values())
+            if (k.getTakipNumarasi().equals(s.getTakipNumarasi())) s.iadeBaslat();
+        for (var t : gonderiler.values())
+            if (k.getTakipNumarasi().equals(t.getTakipNumarasi())) t.iadeBaslat();
+        k.zimmetKaydet("Teslim reddi", h.getAd());
         k.reddedildi();
     }
-    private Kasa kasa;
-    Kasa kasa(){if(kasa==null) kasa=new Kasa(this);return kasa;}
 
-    private Mesai mesai;
-    Mesai mesai(){if(mesai==null) mesai=new Mesai();return mesai;}
+    Kasa kasa() {
+        if (kasa == null) kasa = new Kasa(this);
+        return kasa;
+    }
 
-    private transient CanliAkis akis;
-    CanliAkis akis(){if(akis==null) akis=new CanliAkis(this);return akis;}
-    private transient Simulasyon sim;
-    Simulasyon sim(){if(sim==null) sim=new Simulasyon(this);return sim;}
+    Mesai mesai() {
+        if (mesai == null) mesai = new Mesai();
+        return mesai;
+    }
 
-    private Finans finans;
-    Finans finans(){if(finans==null) finans=new Finans(this);return finans;}
+    CanliAkis akis() {
+        if (akis == null) akis = new CanliAkis(this);
+        return akis;
+    }
 
-    private TeslimBelgesi belge;
-    TeslimBelgesi belge(){if(belge==null) belge=new TeslimBelgesi(this);return belge;}
-    void temizle(Kargo k){kasa().sifirla(k);belge().temizle(k);}
+    Simulasyon sim() {
+        if (sim == null) sim = new Simulasyon(this);
+        return sim;
+    }
 
+    Finans finans() {
+        if (finans == null) finans = new Finans(this);
+        return finans;
+    }
+
+    TeslimBelgesi belge() {
+        if (belge == null) belge = new TeslimBelgesi(this);
+        return belge;
+    }
+
+    void temizle(Kargo k) {
+        kasa().sifirla(k);
+        belge().temizle(k);
+    }
 }

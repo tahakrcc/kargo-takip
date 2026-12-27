@@ -63,6 +63,14 @@ final class YolRotasi {
             throw new IllegalArgumentException("Geçersiz polyline.");
         }
     }
+    java.util.List<double[]> mobilCizgi() {
+        var noktalar = new java.util.ArrayList<double[]>();
+        for (int i = 0; i < x.length; i++) {
+            noktalar.add(new double[]{x[i], y[i]});
+        }
+        return noktalar;
+    }
+
     int adet(){return x.length;}
     double uzunluk(){return metre[x.length-1];}
     Point2D.Double konum(double oran){

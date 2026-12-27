@@ -1,0 +1,89 @@
+:root{--ana:#006c63;--koyu:#102e38;--gri:#577079;--cizgi:#dce7e7;--mint:#c4f6df;--turuncu:#ffbc72}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#f3f7f7;color:var(--koyu);font:15px/1.45 -apple-system,BlinkMacSystemFont,Roboto,sans-serif}
+main,nav{margin:auto;max-width:560px}
+main{padding:20px 18px 112px}
+h1,h2,h3,p{margin:0}
+h1{font-size:27px;letter-spacing:-.9px;line-height:1.18}
+h2{font-size:19px;letter-spacing:-.45px;margin:22px 0 12px}
+h3{font-size:16px;letter-spacing:-.2px}
+p,small{color:var(--gri);overflow-wrap:anywhere}
+small{font-size:13px}
+button,input,textarea{font:inherit;border:0;color:inherit;outline-color:var(--ana)}
+button{background:none;padding:0;font-weight:650;cursor:pointer}
+button:active{opacity:.72;transform:scale(.985)}
+button:disabled{opacity:.55}
+svg{vertical-align:middle}
+.simge{width:21px;height:21px;flex:none}
+.satir,header,.marka,.tus,nav,.sayilar,.ozet{display:flex;align-items:center;gap:10px}
+header,.arali{justify-content:space-between}
+header{min-height:40px;margin:0 0 18px}
+.marka{font-size:20px;font-weight:800;letter-spacing:-.8px}
+.kutu,.yuvarlak{display:grid;place-items:center;background:#e4f5ef;color:var(--ana);width:42px;height:42px;border-radius:14px;flex:none}
+.marka .kutu{background:var(--ana);color:white;width:36px;height:36px;border-radius:12px}
+.yuvarlak{border-radius:50%;background:white;border:1px solid var(--cizgi)}
+.hero{position:relative;isolation:isolate;overflow:hidden;border-radius:24px;padding:22px;background:linear-gradient(115deg,#103740,#006d63);color:white;box-shadow:0 8px 18px #0b544119}
+.hero p,.hero small{color:#d5efeb}
+.hero .baslik{color:var(--mint);font-size:11px;font-weight:750;letter-spacing:1.5px;margin-bottom:12px}
+.hero .resim{position:absolute;width:46%;max-width:205px;right:-4px;top:50%;transform:translateY(-50%);z-index:-1}
+.hero h1{max-width:65%;overflow-wrap:anywhere}
+.hero p{margin-top:10px;font-size:14px;max-width:60%}
+.sayi{font-size:34px;font-weight:780;line-height:1.1;letter-spacing:-1px}
+.sayilar{gap:24px;margin-top:18px}
+.sayilar small{display:block;margin-top:3px;font-size:12px}
+.kart,.paket{display:block;width:100%;background:white;border:1px solid #e1ebea;border-radius:19px;text-align:left;padding:16px;margin:12px 0;box-shadow:0 4px 12px #0e484105;overflow-wrap:anywhere}
+.paket{font-weight:400}
+.paket p{font-size:14px;margin:4px 0 0}
+.buyut{flex:1;min-width:0}
+.alt{border-top:1px solid #e7efed;padding-top:12px;margin-top:12px}
+.etiket{font-size:12px;display:inline-flex;gap:6px;align-items:center;font-weight:680;color:#00695d;background:#e0f6ed;padding:6px 10px;border-radius:12px}
+.etiket.bekle{color:#8b4a10;background:#fff1df}
+.etiket.kapali{color:#526871;background:#eff4f4}
+.secimler{display:flex;gap:6px;background:#e6eded;padding:4px;border-radius:14px;margin:18px 0 12px}
+.secimler button{flex:1;font-size:13px;border-radius:11px;padding:10px 2px;color:var(--gri)}
+.secimler .secili{color:var(--ana);background:white;box-shadow:0 2px 6px #003a3312}
+.tus{background:var(--ana);color:white;width:100%;padding:14px 10px;justify-content:center;border-radius:14px;font-size:16px;margin-top:14px}
+.ikincil{background:#e0f3ed;color:var(--ana)}
+.tehlike{background:#fff0ed;color:#a33d2b}
+.metin{color:var(--ana);font-size:14px}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0}
+input,textarea{display:block;width:100%;border-radius:13px;padding:13px;background:#f8fafa;border:1px solid #d7e5e3;font-weight:400;font-size:16px;margin-top:5px}
+input:focus,textarea:focus{background:white;outline:2px solid var(--ana)}
+.giris main{padding-bottom:28px}
+.giris .kart{padding:18px 20px;margin-top:18px}
+.giris label:first-child{margin-top:0}
+.giris small{display:block;margin-top:10px}
+.giris .hero{padding:24px 20px}
+.giris .hero h1{font-size:26px}
+nav{position:fixed;bottom:0;left:0;right:0;background:white;border-top:1px solid var(--cizgi);justify-content:space-evenly;padding:9px 6px 11px;z-index:3}
+nav:empty{display:none}
+nav button{color:#637d83;display:grid;justify-items:center;gap:4px;flex:1;font-size:12px}
+nav .secili{color:var(--ana)}
+nav span{padding:4px 17px;border-radius:14px}
+nav .secili span{background:#d6f5e9}
+#uyari{position:fixed;bottom:88px;left:16px;right:16px;max-width:510px;margin:auto;border-radius:16px;background:#102e38;color:white;padding:16px;z-index:8;box-shadow:0 4px 18px #0002}
+.ozet{align-items:stretch;gap:9px}
+.ozet div{flex:1;padding:14px;border-radius:16px;background:#def4ed;color:var(--ana)}
+.ozet div+div{background:#ffecd5;color:#844717}
+.ozet strong{display:block;line-height:1.25;font-size:20px;letter-spacing:-.6px}
+.ozet small{color:inherit}
+.kod{font-size:24px;letter-spacing:4px;color:var(--ana)}
+.adim{position:relative;padding:0 0 20px 22px;border-left:2px solid var(--cizgi);margin-left:6px}
+.adim:last-child{padding-bottom:0;border-color:transparent}
+.adim:before{content:"";background:#b2c8c7;width:12px;height:12px;border-radius:50%;position:absolute;top:4px;left:-7px}
+.adim:first-child:before{background:var(--ana);box-shadow:0 0 0 4px #d3f4e9}
+.adim p{font-size:14px;margin-top:4px}
+.bos{text-align:center;padding:32px 16px}
+.bos .kutu{margin:0 auto 14px}
+.bos p{margin-top:6px}
+#harita{overflow:hidden;position:relative;height:245px;border-radius:20px;isolation:isolate;background:#dae9e8;touch-action:none;margin:14px 0}
+#harita img,#harita .katman,#harita .yol{position:absolute;pointer-events:none;left:0;top:0}
+#harita .yol{width:100%;height:100%}
+#harita .pin{position:absolute;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;border:2px solid white;box-shadow:0 2px 6px #062d3760;background:#006c63;color:white;font-weight:bold;display:grid;place-items:center}
+#harita .arac{background:#ffbc72;color:#102e38;width:38px;height:38px}
+#harita .kontrol{position:absolute;right:10px;top:10px;display:grid;gap:4px}
+#harita .kontrol button{width:36px;height:36px;background:white;border-radius:11px;font-size:20px}
+#harita .telif{position:absolute;bottom:0;left:0;background:#fffe;font-size:10px;padding:3px}
+#harita .eksik{position:absolute;left:10px;top:10px;background:white;padding:6px;border-radius:9px;font-size:11px}
+.offline{background:#fff1df;color:#8b4a10;margin-bottom:12px;padding:10px;border-radius:12px;font-size:13px}
+@media(max-width:355px){main{padding:12px 12px 95px}.hero{padding:17px}.sayilar{gap:12px}.giris .hero h1{font-size:23px}}

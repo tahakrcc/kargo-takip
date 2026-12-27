@@ -6,8 +6,6 @@ import java.time.Duration;
 
 public class Kargo implements java.io.Serializable {
     private static final long serialVersionUID = 1L;
-    private Paket paket;
-    public Paket getPaket() { return paket == null ? Paket.standart() : paket; }
     private final String takipNumarasi;
     private final Gonderici gonderici;
     private Alici alici;
@@ -15,12 +13,50 @@ public class Kargo implements java.io.Serializable {
     private final String teslimKodu;
     private final String takipKodu;
     private final double agirlikKg;
+    private Paket paket;
     private int ucret;
-    private Kurye kurye;
-    private boolean magazaTeslimiBekliyor;
 
+    private Kurye kurye;
     private Sube cikis;
     private List<Zimmet> zimmetler = new ArrayList<>();
+    private Sube yonlendirme;
+    private final List<KargoHareketi> hareketler = new ArrayList<>();
+    private KargoDurumu durum = KargoDurumu.HAZIRLANIYOR;
+    private int konumSirasi;
+    private TeslimatTercihi teslimatTercihi = TeslimatTercihi.ADRESE;
+    private LocalDateTime subeyeVaris;
+    private LocalDateTime randevu;
+    private LocalDateTime hedef;
+
+    private boolean teslimatBasarisiz;
+    private int teslimatDenemesi;
+    private String teslimAlan;
+    private boolean magazaTeslimiBekliyor;
+    private int puan;
+    private String yorum;
+    private boolean gecikmeBildirildi;
+    private Bildirim sonYaklasma;
+
+    public Kargo(String takipNumarasi, Gonderici gonderici, Alici alici, String icerik,
+                 String teslimKodu, String takipKodu, double agirlikKg) {
+        if (teslimKodu == null || !teslimKodu.matches("[0-9]{4}")) {
+            throw new IllegalArgumentException("Teslimat kodu 4 haneli olmalı.");
+        }
+        if (takipKodu == null || !takipKodu.matches("[0-9]{6}")) {
+            throw new IllegalArgumentException("Takip doğrulama kodu 6 haneli olmalı.");
+        }
+        this.takipNumarasi = takipNumarasi;
+        this.gonderici = gonderici;
+        this.alici = alici;
+        this.icerik = icerik;
+        this.teslimKodu = teslimKodu;
+        this.takipKodu = takipKodu;
+        this.agirlikKg = agirlikKg;
+        this.ucret = new UcretHesaplayici().hesapla(agirlikKg);
+        hareketler.add(new KargoHareketi(durum, "Kayıt noktası", "Kargo kaydı oluşturuldu."));
+    }
+
+    public Paket getPaket() { return paket == null ? Paket.standart() : paket; }
 
     public Sube cikisSubesi() { return cikis == null ? Sube.MERKEZ : cikis; }
     public List<Zimmet> zimmetler() { return List.copyOf(zimmetler); }
@@ -115,10 +151,6 @@ public class Kargo implements java.io.Serializable {
 
     public Sube varisSubesi() { return yonlendirme!=null ? yonlendirme : Sube.adresten(alici.getAdres()); }
     public boolean magazaTeslimiBekliyor() { return magazaTeslimiBekliyor; }
-    private int puan;
-    private String yorum;
-    private boolean gecikmeBildirildi;
-    private Bildirim sonYaklasma;
 
     Bildirim yaklasmaBildirimi(int onceki) {
         if (onceki != 0 && onceki != 3) return null;
@@ -130,8 +162,6 @@ public class Kargo implements java.io.Serializable {
     boolean guncelYaklasma(Bildirim bildirim) {
         return sonYaklasma == bildirim && zimmetli() && !teslimatBasarisiz;
     }
-    private LocalDateTime randevu;
-    private LocalDateTime hedef;
 
     void fiyatlandir(Paket paket, int ucret, LocalDateTime tarih) {
         this.paket = paket;
@@ -196,33 +226,6 @@ public class Kargo implements java.io.Serializable {
         long saniye = Duration.between(SunumSaati.simdi(), sonSaat()).getSeconds();
         if (saniye < 0) return "Teslimat gecikti";
         return String.format("%02d:%02d:%02d kaldı", saniye / 3600, saniye / 60 % 60, saniye % 60);
-    }
-    private final List<KargoHareketi> hareketler = new ArrayList<>();
-    private KargoDurumu durum = KargoDurumu.HAZIRLANIYOR;
-    private int konumSirasi;
-    private boolean teslimatBasarisiz;
-    private int teslimatDenemesi;
-    private String teslimAlan;
-    private TeslimatTercihi teslimatTercihi = TeslimatTercihi.ADRESE;
-    private LocalDateTime subeyeVaris;
-
-    public Kargo(String takipNumarasi, Gonderici gonderici, Alici alici, String icerik,
-                 String teslimKodu, String takipKodu, double agirlikKg) {
-        if (teslimKodu == null || !teslimKodu.matches("[0-9]{4}")) {
-            throw new IllegalArgumentException("Teslimat kodu 4 haneli olmalı.");
-        }
-        if (takipKodu == null || !takipKodu.matches("[0-9]{6}")) {
-            throw new IllegalArgumentException("Takip doğrulama kodu 6 haneli olmalı.");
-        }
-        this.takipNumarasi = takipNumarasi;
-        this.gonderici = gonderici;
-        this.alici = alici;
-        this.icerik = icerik;
-        this.teslimKodu = teslimKodu;
-        this.takipKodu = takipKodu;
-        this.agirlikKg = agirlikKg;
-        this.ucret = new UcretHesaplayici().hesapla(agirlikKg);
-        hareketler.add(new KargoHareketi(durum, "Kayıt noktası", "Kargo kaydı oluşturuldu."));
     }
 
     public String getTakipNumarasi() {
@@ -369,6 +372,20 @@ public class Kargo implements java.io.Serializable {
     }
 
     void ilerlet(List<Konum> rota, String girilenKod, String teslimAlan) {
+        ilerlemeyiKontrolEt();
+        if (durum == KargoDurumu.DAGITIMDA) teslimatiKontrolEt(girilenKod, teslimAlan);
+
+        durum = durum.sonraki();
+        if (durum == KargoDurumu.VARIS_SUBESINDE && teslimatTercihi == TeslimatTercihi.SUBEDEN) {
+            durum = KargoDurumu.DAGITIMDA;
+            subeyeVaris = SunumSaati.simdi();
+        }
+        konumSirasi++;
+        String konum = rota.get(konumSirasi).getAd();
+        hareketEkle(konum, teslimAlan);
+    }
+
+    private void ilerlemeyiKontrolEt() {
         if (kapandiMi() || iadedeMi()) {
             throw new IllegalStateException("Kapalı kargo ilerletilemez.");
         }
@@ -378,30 +395,27 @@ public class Kargo implements java.io.Serializable {
             throw new IllegalStateException("Adrese dağıtım ve teslim için önce kurye atayın.");
         if (subeSuresiDoldu()) throw new IllegalStateException("Şubeden alım süresi doldu. Kargo iade edilmeli.");
         if (teslimatBasarisiz) throw new IllegalStateException("Önce kargoyu yeniden dağıtıma çıkarın.");
-        if (durum == KargoDurumu.DAGITIMDA && !teslimKodu.equals(girilenKod)) {
+    }
+
+    private void teslimatiKontrolEt(String girilenKod, String teslimAlan) {
+        if (!teslimKodu.equals(girilenKod)) {
             throw new IllegalArgumentException("Teslimat kodu hatalı. Kargo teslim edildi olarak işaretlenmedi.");
         }
-        if (durum == KargoDurumu.DAGITIMDA && (teslimAlan == null
-                || teslimAlan.codePoints().filter(Character::isLetter).count() < 2)) {
+        if (teslimAlan == null || teslimAlan.codePoints().filter(Character::isLetter).count() < 2) {
             throw new IllegalArgumentException("Teslim alan kişinin adını girin.");
         }
-        durum = durum.sonraki();
-        if (durum == KargoDurumu.VARIS_SUBESINDE && teslimatTercihi == TeslimatTercihi.SUBEDEN)
-            durum = KargoDurumu.DAGITIMDA;
-        konumSirasi++;
-        String konum = rota.get(konumSirasi).getAd();
-        if (durum == KargoDurumu.DAGITIMDA && teslimatTercihi == TeslimatTercihi.SUBEDEN) {
-            subeyeVaris = SunumSaati.simdi();
-        }
+    }
+
+    private void hareketEkle(String konum, String teslimAlan) {
+        String aciklama = "Konuma ulaştı.";
         if (durum == KargoDurumu.TESLIM_EDILDI) {
             magazaTeslimiBekliyor = false;
             this.teslimAlan = teslimAlan.trim();
-            hareketler.add(new KargoHareketi(durum, konum, "Teslim alan: " + this.teslimAlan));
-        } else {
-            hareketler.add(new KargoHareketi(durum, konum,
-                subeyeVaris != null && durum == KargoDurumu.DAGITIMDA
-                    ? "Şubeye ulaştı. Üç gün içinde teslim alınabilir." : "Konuma ulaştı."));
+            aciklama = "Teslim alan: " + this.teslimAlan;
+        } else if (subeyeVaris != null && durum == KargoDurumu.DAGITIMDA) {
+            aciklama = "Şubeye ulaştı. Üç gün içinde teslim alınabilir.";
         }
+        hareketler.add(new KargoHareketi(durum, konum, aciklama));
     }
 
     boolean randevuBekliyor() {
@@ -449,7 +463,6 @@ public class Kargo implements java.io.Serializable {
         hareketler.add(new KargoHareketi(durum,konum,"Kargo göndericiye geri verildi."));
     }
 
-
     void notEkle(String metin) {
         hareketler.add(new KargoHareketi(durum,hareketler.getLast().getKonum(),metin));
     }
@@ -461,15 +474,12 @@ public class Kargo implements java.io.Serializable {
         zimmetKaydet("Devralan",ad);
     }
 
-
-    private Sube yonlendirme;
     void yonlendir(Sube hedef,String yapan){
         yonlendirme=hedef;
         kurye=null;
         notEkle("Yeni varış şubesi · "+hedef);
         zimmetKaydet("Yönlendirme · "+hedef,yapan);
     }
-
 
     void adresDegistir(String adres){
         alici=new Alici(alici.getAd(),alici.getTelefon(),adres);

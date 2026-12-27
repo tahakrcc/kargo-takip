@@ -119,6 +119,25 @@ class KonsolUygulamasiTest {
         assertEquals(KargoDurumu.TESLIM_EDILDI,s.kargoBul("TK-1001").getDurum());
     }
 
+    @Test
+    void hataliTeslimKoduKargoyuKuryeninZimmetindeBirakir() {
+        KargoSistemi sistem = new KargoSistemi();
+        HesapServisi hesaplar = new HesapServisi();
+        Hesap yonetici = hesaplar.girisYap("admin", "admin123");
+        Kargo kargo = sistem.kargoBul("TK-1001");
+        sistem.depoIslemi(yonetici, kargo.varisSubesi(), "TK-1001", DepoIslemi.VARIS);
+        sistem.kuryeAta(yonetici, "TK-1001", Kurye.ECE);
+
+        String giris = "1\nece\nkurye123\n";
+        String zimmet = "1\nTK-1001\n";
+        String teslim = "2\nTK-1001\n9999\nTaha Karaca\n";
+        String cikti = calistir(sistem, hesaplar, giris + zimmet + teslim + "0\n0\n");
+
+        assertTrue(cikti.contains("Teslimat kodu hatalı"));
+        assertEquals(KargoDurumu.DAGITIMDA, kargo.getDurum());
+        assertTrue(kargo.zimmetli());
+    }
+
     private String calistir(KargoSistemi sistem, String giris) {
         return calistir(sistem,new HesapServisi(),giris);
     }

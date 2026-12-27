@@ -4,3 +4,8 @@ veri/
 fisler/
 .DS_Store
 *.log
+mobil/android/.gradle/
+mobil/android/**/build/
+mobil/android/local.properties
+mobil/ios/build/
+**/xcuserdata/

@@ -15,6 +15,7 @@ public class GirisPenceresi extends JFrame {
 
     public GirisPenceresi(UygulamaVerisi veri, VeriDeposu depo) {
         super(SunumSaati.aktif() ? "TK Kargo  ·  Sunum  ·  " + SunumSaati.tarih() : "TK Kargo");
+        MobilSunucu.veriKontrol(veri);
         this.veri = veri;
         this.depo = depo;
         this.sistem = veri.getKargoSistemi();
@@ -60,7 +61,7 @@ public class GirisPenceresi extends JFrame {
         if (yonlendiriliyor) return;
         sag.removeAll();
         JPanel form = sutun();
-        form.setPreferredSize(new Dimension(362, 446));
+        form.setPreferredSize(new Dimension(362, 482));
         form.add(etiket(takip ? "Kargo takibi" : "Hoş geldiniz",32,Font.BOLD,ArayuzStili.KOYU));
         form.add(Box.createVerticalStrut(9));
         form.add(etiket(takip ? "Giriş yapmadan gönderinizin durumunu öğrenin." : "Hesabınıza girin veya kargonuzu takip edin.",
@@ -110,6 +111,12 @@ public class GirisPenceresi extends JFrame {
         form.add(Box.createVerticalStrut(10));
         durum.setText(" ");
         form.add(durum);
+        JButton mobil = new ModernDugme("Telefon bağla", ArayuzStili.ACIK, ArayuzStili.ANA);
+        mobil.setMaximumSize(new Dimension(362, 38));
+        mobil.setPreferredSize(new Dimension(362, 38));
+        mobil.setAlignmentX(LEFT_ALIGNMENT);
+        mobil.addActionListener(e -> MobilSunucu.goster(this, veri, depo));
+        form.add(mobil);
         sag.add(form);
         sag.revalidate();
         sag.repaint();

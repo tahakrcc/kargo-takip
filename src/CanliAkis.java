@@ -21,18 +21,35 @@ final class CanliAkis {
     private boolean durdu;
 
     CanliAkis(KargoSistemi s){this.s=s;sim=s.sim();}
-    void bagla(HaritaPaneli p){
-        if(ekranlar.isEmpty()){
+    private boolean mobil;
+
+    void mobilBaglanti(boolean acik) {
+        mobil = acik;
+        if (acik) {
+            saatiBaslat();
+            yenile();
+        } else bosKontrol();
+    }
+
+    private void saatiBaslat() {
+        if(yollar == null){
             yollar=new YolServisi(()->ekranlar.forEach(HaritaPaneli::yolGeldi));
             son=System.nanoTime();
             saat.start();
         }
+    }
+    void bagla(HaritaPaneli p){
+        saatiBaslat();
         ekranlar.add(p);
         yenile();
     }
     void ayir(HaritaPaneli p){
         if(!ekranlar.remove(p)) return;
-        if(ekranlar.isEmpty()){
+        bosKontrol();
+    }
+    private void bosKontrol() {
+        if (yollar == null) return;
+        if(ekranlar.isEmpty() && !mobil){
             saat.stop();
             yollar.kapat();
             yollar=null;
@@ -58,12 +75,12 @@ final class CanliAkis {
         long simdi=System.nanoTime();
         double saniye=Math.min(.5,(simdi-son)/1e9);
         son=simdi;
-        if(durdu || ekranlar.isEmpty()) return;
+        if(durdu || yollar == null) return;
         try {
             if(zamanEkle(saniye)) ciz();
         } catch (IllegalStateException | IllegalArgumentException hata) {
             duraklat();
-            javax.swing.JOptionPane.showMessageDialog(ekranlar.iterator().next(),hata.getMessage(),
+            javax.swing.JOptionPane.showMessageDialog(ekranlar.stream().findFirst().orElse(null),hata.getMessage(),
                 "Simülasyon duraklatıldı",javax.swing.JOptionPane.WARNING_MESSAGE);
         }
     }
@@ -129,6 +146,12 @@ final class CanliAkis {
         if(yollar==null)return;
         Set<YolRotasi.Hat> secim=new LinkedHashSet<>();
         for(var p:ekranlar) p.istekler(secim);
+        if (mobil) {
+            for (var sefer : seferler) {
+                if (secim.size() >= 64) break;
+                if (sefer.aktif()) secim.add(sefer.hat());
+            }
+        }
         yollar.iste(secim);
     }
     private List<Sefer> dagitimSeferleri(Kurye kurye){

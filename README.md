@@ -1,8 +1,12 @@
 # TK Mağaza ve Kargo Takip
 
-Java 21 ile hazırlanmış iki çalışma biçimi vardır. Görsel uygulamada mağaza, sepet, cüzdan, envanter, gönderiler, görevli paneli, gönderi haritası ve canlı operasyon ekranı bulunur. Konsol uygulamasında bu işlemlerin metin tabanlı karşılıkları ve çizgisel takip bulunur. Konsolda alışveriş ve gönderi işlemleri için hesap girişi gerekir; kargo takibi girişsiz açılır. Her sınıf ayrı Java dosyasındadır.
+Java 21 ile hazırlanan masaüstü ve konsol uygulamalarına Android ve iPhone için mobil istemciler eklendi. Görsel uygulamada mağaza, sepet, cüzdan, envanter, gönderiler, görevli paneli, gönderi haritası ve canlı operasyon ekranı bulunur. Konsol uygulamasında bu işlemlerin metin tabanlı karşılıkları ve çizgisel takip bulunur. Konsolda alışveriş ve gönderi işlemleri için hesap girişi gerekir; kargo takibi girişsiz açılır. Her sınıf ayrı Java dosyasındadır.
 
 Bu proje Nesneye Yönelik Programlama Laboratuvarı için Taha Göktuğ Karaca ve Muhammed Faruk Çalışkan tarafından hazırlanmıştır. Ödevin istediği konsol tabanlı kargo takip ve yönetim sistemi ana uygulamadır. Swing arayüzü, mağaza ve harita gösterimi ek özelliklerdir.
+
+## Android ve iPhone
+
+Masaüstünün giriş ekranından **Telefon bağla** seçeneğini açın. Aynı Wi-Fi ağında bilgisayar adresini ve eşleştirme kodunu mobil uygulamaya girin. Müşteri kargosunu, tahmini süreyi ve bildirimlerini görebilir. Kurye zimmet, sıralı rota, teslimat ve yeniden dağıtım işlemlerini yapabilir. [Kurulum ve sunum rehberi](mobil/README.md) bağlantı adımlarını ve örnek teslimatı açıklar.
 
 ## Masaüstü önizlemesi
 
@@ -114,6 +118,26 @@ Haritada bir numaraya veya **Teslim sırası** listesindeki pakete tıklayın. S
 - Dönemsel ciro, en çok satılan ürünler, kurye performansı ve QR kodlu gönderi etiketi.
 
 Kaynak kod `src/`, testler `test/`, UML diyagramları `UML.md`, `UML.svg` ve `UML.png` içindedir. Ödevin bilgilendirme ve grup formları kök dizindedir.
+
+## Sunumda kodu nasıl anlatırız?
+
+Örnek olarak TK-1001'i takip edin. Önce paketi kuryeye verin. Ardından bir kez yanlış kod girip kargonun neden hâlâ dağıtımda olduğunu gösterin.
+
+| Adım | Kodda açılacak yer | Anlatılacak nokta |
+|---|---|---|
+| 1. Kurye giriş yapar | [KonsolUygulamasi](src/KonsolUygulamasi.java) → `kuryeMenusu` | Giriş yapan kişinin rolü hangi menünün açılacağını belirler. [KonsolOturumu](src/KonsolOturumu.java) giriş yapan hesabı tutar. |
+| 2. Kurye paketi alır | [KargoSistemi](src/KargoSistemi.java) → `zimmetAl` | Sistem barkodu kuryenin görev listesinde arar. [Kargo](src/Kargo.java) içindeki `zimmetAl` paketin durumunu `VARIS_SUBESINDE` değerinden `DAGITIMDA` değerine geçirir ve zimmeti kaydeder. |
+| 3. Kurye teslimatı dener | [KargoSistemi](src/KargoSistemi.java) → `kuryeTeslimEt` → `kargoIlerlet` | Sistem zimmeti kontrol eder. [Kargo](src/Kargo.java) içindeki `ilerlet`, kod ve teslim alan adı doğrulanmadan durumu değiştirmez. |
+| 4. Doğru kod girilir | [KargoDurumu](src/KargoDurumu.java) → `sonraki` | Durum `TESLIM_EDILDI` olur. Kargo hareketi kaydedilir. Sistem varsa siparişteki ürünleri müşterinin envanterine ekler. |
+| 5. Sıradaki müşteri bilgilendirilir | [BildirimMerkezi](src/BildirimMerkezi.java) → `yaklasmalariKontrolEt` | Kurye rotası yeniden kontrol edilir. `Kargo.yaklasmaBildirimi` önde üç teslimat kaldığında ve sıra müşteriye geldiğinde bildirim oluşturur. |
+
+**Masaüstünde aynı işlemi göstermek için** [SahaSayfalari](src/SahaSayfalari.java) içindeki `kuryeTeslimFormu` metodunu açın. Form da konsol da aynı `kuryeTeslimEt` metodunu çağırır. Normal kullanımda [VeriDeposu](src/VeriDeposu.java) verileri dosyaya kaydeder. Sunum modunda değişiklikler bellekte kalır.
+
+**Nesneye yönelik programlama için üç örnek**
+
+- **Kapsülleme** — `Kargo.durum` özeldir. Kurye ekranı doğrudan bu alana değer yazamaz.
+- **Kalıtım** — `Alici`, `Gonderici` ve `Gorevli` ortak ad ve telefon bilgilerini [Kullanici](src/Kullanici.java) sınıfından alır.
+- **Çok biçimlilik** — [KargoTuru](src/KargoTuru.java) içindeki `varis` metodunu standart, ekspres ve aynı gün kargo sınıfları farklı şekilde uygular.
 
 ## Beş dakikalık sunum
 

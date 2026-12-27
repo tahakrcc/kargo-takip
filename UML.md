@@ -358,15 +358,35 @@ classDiagram
     HesapServisi o-- Hesap
     Kargo --> UcretHesaplayici
     KonsolUygulamasi --> KargoSistemi
-    KonsolUygulamasi --> HesapServisi
+    KargoSistemi --> BildirimMerkezi
+    BildirimMerkezi --> Bildirim
+    KonsolUygulamasi --> KonsolOturumu
+    KonsolOturumu --> HesapServisi
+    KonsolOturumu --> KargoSistemi
+    KonsolUygulamasi --> KonsolHesap
+    KonsolUygulamasi --> KonsolKargo
+    KonsolUygulamasi --> KonsolMagaza
+    KonsolUygulamasi --> KonsolYonetim
     KonsolMain --> KonsolUygulamasi
     KonsolUygulamasi --> TerminalGorunumu
-    KonsolUygulamasi --> ParolaGirisi
+    KonsolOturumu --> ParolaGirisi
     UygulamaPenceresi --> KargoSistemi
     UygulamaPenceresi --> HesapServisi
     UygulamaPenceresi --> Hesap
-    UygulamaPenceresi --> HaritaPaneli
-    UygulamaPenceresi --> UrunGorseli
+    class Sayfa {
+        <<abstract>>
+    }
+    UygulamaPenceresi --> Sayfa
+    Sayfa <|-- TakipSayfasi
+    Sayfa <|-- SahaSayfalari
+    Sayfa <|-- GorevliSayfasi
+    Sayfa <|-- MagazaSayfalari
+    Sayfa <|-- HesapSayfalari
+    Sayfa <|-- GonderiSayfalari
+    Sayfa <|-- YonetimSayfalari
+    SahaSayfalari --> HaritaPaneli
+    TakipSayfasi --> HaritaPaneli
+    MagazaSayfalari --> UrunGorseli
     HaritaPaneli --> Konum
     class KargoTuru {
         <<abstract>>
@@ -439,19 +459,19 @@ classDiagram
     SatisRaporu --> KargoSistemi
     KargoFisi --> KargoEtiketi
     KargoEtiketi --> TakipKaresi
-    UygulamaPenceresi --> GelirGrafigi
-    UygulamaPenceresi --> AdresFormu
+    YonetimSayfalari --> GelirGrafigi
+    HesapSayfalari --> AdresFormu
     AdresFormu ..> Adres
     Hesap ..> Adres
     KargoSistemi ..> SunumSaati
     Kargo ..> SunumSaati
     Kargo ..> Randevu
-    UygulamaPenceresi ..> Randevu
-    KonsolUygulamasi ..> Randevu
-    KonsolUygulamasi ..> Iletisim
-    KonsolUygulamasi ..> Adres
-    UygulamaPenceresi --> PaketSecimi
-    UygulamaPenceresi --> TakipOzeti
+    Sayfa ..> Randevu
+    KonsolMagaza ..> Randevu
+    KonsolOturumu ..> Iletisim
+    KonsolOturumu ..> Adres
+    MagazaSayfalari --> PaketSecimi
+    TakipSayfasi --> TakipOzeti
     Main --> VeriDeposu
     Main --> GirisPenceresi
     GirisPenceresi --> UygulamaPenceresi
@@ -474,8 +494,8 @@ classDiagram
     TakipOzeti --> HaritaPaneli
     HaritaPaneli --> CanliAkis
     HaritaPaneli --> HaritaZemini
-    UygulamaPenceresi --> KuryeRotasi
-    UygulamaPenceresi --> KuryeDurakListesi
+    SahaSayfalari --> KuryeRotasi
+    SahaSayfalari --> KuryeDurakListesi
     KuryeDurakListesi --> HaritaPaneli
     HaritaPaneli --> KuryeIsaretleri
     KuryeIsaretleri --> KuryeRotasi
