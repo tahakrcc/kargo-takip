@@ -20,6 +20,36 @@ class OtomasyonTest {
     }
 
     @Test
+    void binaAdiSiparisteVeAdresDefterindeKorunur() {
+        var adres = new Adres("Çınar","1234sokak","Güneş Apartmanı ","15");
+        assertEquals("1234 sokak",adres.sokak());
+        assertEquals("Güneş Apartmanı",adres.bina());
+        assertEquals(adres,Adres.ayir(adres.toString()));
+        for (var sube : Sube.values()) {
+            String yer = adres.subeIle(sube);
+            assertEquals(adres,Adres.ayir(yer));
+            assertEquals(sube,Sube.adresten(yer));
+        }
+        kimden.adresEkle(adres.toString());
+        kimden.sepeteEkle(urun,1);
+        var siparis = sistem.sepettenSiparisOlustur(kimden,kimden.sepetAdresi());
+        assertEquals(adres,Adres.ayir(siparis.getAlici().getAdres()));
+    }
+
+    @Test
+    void daireIstegeBagliVeNumaralarKontrollu() {
+        for (String bina : List.of("Güneş Sitesi A Blok","12A","7")) {
+            var adres = new Adres("Fırat","Çınar",bina,"");
+            assertEquals(adres,Adres.ayir(adres.toString()));
+        }
+        assertEquals("15",Adres.ayir("Fırat Mahallesi Çınar Sokak No 12A/15").daire());
+        for (String bina : List.of("","0","-1","123456","***","<b>Ev</b>"))
+            assertThrows(IllegalArgumentException.class,()->new Adres("Fırat","Çınar",bina,""));
+        for (String daire : List.of("0","-1","ABC"))
+            assertThrows(IllegalArgumentException.class,()->new Adres("Fırat","Çınar","Çınar Apt.",daire));
+    }
+
+    @Test
     void adresAlanlariVeTekrarSiparis() {
         assertEquals("5",Adres.ayir(ev).daire());
         assertEquals(is,Adres.ayir(is).toString());

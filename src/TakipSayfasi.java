@@ -31,19 +31,18 @@ final class TakipSayfasi extends Sayfa {
         JPanel fis = new JPanel(new BorderLayout(0,8));
         fis.add(new JLabel(new javax.swing.ImageIcon(KargoEtiketi.olustur(kargo.getTakipNumarasi()))),BorderLayout.NORTH);
         fis.add(new JScrollPane(alan));
-        JOptionPane.showMessageDialog(pencere, fis, "Kargo fişi", JOptionPane.PLAIN_MESSAGE);
+        Pencere.bilgi(pencere,fis,"Kargo fişi",JOptionPane.PLAIN_MESSAGE);
     }
 
     private void fisKaydet(Kargo kargo) {
         try {
             String metin = sistem.fisMetni(aktifHesap, kargo.getTakipNumarasi(), pencere.takipKodu());
             String yol = new KargoFisi().kaydet(kargo.getTakipNumarasi(), metin).toString();
-            JOptionPane.showMessageDialog(pencere, "Fiş ve QR kodlu barkod etiketi kaydedildi (TXT ve PNG)\n" + yol);
+            Pencere.bilgi(pencere,"Fiş ve QR kodlu barkod etiketi kaydedildi (TXT ve PNG)\n" + yol,"Fiş kaydedildi",javax.swing.JOptionPane.INFORMATION_MESSAGE);
         } catch (IOException | IllegalArgumentException hata) { hataGoster(hata); }
     }
 
     JPanel takipSayfasi() {
-        JPanel sayfa = sayfaIskeleti("Kargo takibi", "Takip numaranızı veya takip bağlantınızı girin.");
         JPanel alan = dikeyAlan();
         boolean musteri = aktifHesap.getRol() == HesapRolu.MUSTERI;
         JPanel arama = kart();
@@ -71,8 +70,6 @@ final class TakipSayfasi extends Sayfa {
             else ara.doClick();
         });
         kod.addActionListener(e -> ara.doClick());
-        alan.add(arama);
-        alan.add(Box.createVerticalStrut(14));
         Kargo bulunan = null;
         if (!pencere.takipNo().isBlank()) {
             try {
@@ -87,8 +84,12 @@ final class TakipSayfasi extends Sayfa {
                 SwingUtilities.invokeLater(() -> (musteri ? kod : numara).requestFocusInWindow());
             }
         }
+        String aciklama = bulunan == null ? "Takip numaranızı veya takip bağlantınızı girin."
+            : bulunan.getIcerik() + "   ·   " + agirlik(bulunan.getAgirlikKg());
+        JPanel sayfa = sayfaIskeleti("Kargo takibi", aciklama);
         if (bulunan == null) {
-            alan.add(Box.createVerticalStrut(18));
+            alan.add(arama, 0);
+            alan.add(Box.createVerticalStrut(16));
             alan.add(yazi(musteri ? "Kargolarım" : "Kayıtlı kargolar",19,Font.BOLD,LACIVERT));
             alan.add(Box.createVerticalStrut(12));
             List<Kargo> kayitlar = sistem.kargolariGetir(aktifHesap);
@@ -101,15 +102,14 @@ final class TakipSayfasi extends Sayfa {
                 JPanel bilgi = dikeyAlan();
                 bilgi.add(yazi(kayit.getIcerik(),16,Font.BOLD,LACIVERT));
                 bilgi.add(Box.createVerticalStrut(7));
-                bilgi.add(yazi(new TakipBaglantisi().olustur(kayit.getTakipNumarasi()),14,Font.PLAIN,SOLUK));
+                bilgi.add(yazi(kayit.getTakipNumarasi() + "   ·   " + kayit.varisSubesi() + " şubesi",14,Font.PLAIN,SOLUK));
                 satir.add(bilgi,BorderLayout.CENTER);
                 JButton sec = dugme(musteri ? "Seç" : "İncele",true);
                 sec.addActionListener(e -> {
                     pencere.takipAc(kayit.getTakipNumarasi());
                 });
                 JButton goster = dugme("Kodu göster",false);
-                goster.addActionListener(e -> JOptionPane.showMessageDialog(pencere,
-                    sistem.takipBilgisi(aktifHesap,kayit.getTakipNumarasi()),"Takip bilgileri",JOptionPane.PLAIN_MESSAGE));
+                goster.addActionListener(e -> Pencere.bilgi(pencere,sistem.takipBilgisi(aktifHesap,kayit.getTakipNumarasi()),"Takip bilgileri",JOptionPane.PLAIN_MESSAGE));
                 var durum = new Rozet(kayit.getGorunenDurum(),kayit.kapandiMi()?SOLUK:ArayuzStili.YESIL,
                     kayit.kapandiMi()?ZEMIN:new Color(0xe3f8ef),24);
                 satir.add(musteri ? islemler(durum,goster,sec) : islemler(durum,sec), BorderLayout.EAST);
@@ -123,6 +123,56 @@ final class TakipSayfasi extends Sayfa {
         return sayfa;
     }
 
+    private JPanel qrKart(Kargo kargo) {
+        String teslim = sistem.teslimQr(aktifHesap, kargo);
+        String no=kargo.getTakipNumarasi();
+        var gorunum=new java.awt.CardLayout();
+        JPanel resimler=new JPanel(gorunum);
+        resimler.setOpaque(false);
+        resimler.add(new PaketModeli(kargo),"kutu");
+        resimler.add(new JLabel(new javax.swing.ImageIcon(KargoEtiketi.paket(no))),"etiket");
+        var ust=yatay(4);
+        var baslik=yazi("3B paket  ·  "+no,15,Font.BOLD,LACIVERT);
+        var degistir=dugme("Etiketi aç",false);
+        degistir.setBorder(BorderFactory.createEmptyBorder(6,10,6,10));
+        degistir.addActionListener(e->{
+            boolean etiket=!degistir.isSelected();
+            degistir.setSelected(etiket);
+            degistir.setText(etiket?"3B paket":"Etiketi aç");
+            baslik.setText(etiket?"Paket etiketi":"3B paket  ·  "+no);
+            gorunum.show(resimler,etiket?"etiket":"kutu");
+        });
+        ust.add(baslik);
+        ust.add(degistir,BorderLayout.EAST);
+        JPanel panel=kart();
+        panel.setLayout(new BorderLayout(0,4));
+        panel.setPreferredSize(new Dimension(340,340));
+        panel.setBorder(BorderFactory.createEmptyBorder(12,10,12,10));
+        panel.add(ust,BorderLayout.NORTH);
+        panel.add(resimler);
+        if(teslim!=null){
+            resimler.add(new JLabel(new javax.swing.ImageIcon(new TakipKaresi(teslim,true).resim())),"teslim");
+            var tus=dugme("Teslimat QR kodunu göster",true);
+            tus.addActionListener(e->{
+                boolean goster=!tus.isSelected();
+                tus.setSelected(goster);
+                degistir.setVisible(!goster);
+                degistir.setSelected(false);
+                degistir.setText("Etiketi aç");
+                gorunum.show(resimler,goster?"teslim":"kutu");
+                baslik.setText(goster?"Teslimat kodu  ·  "+kargo.getTeslimKodu():"3B paket  ·  "+no);
+                tus.setText(goster?"Pakete dön":"Teslimat QR kodunu göster");
+            });
+            tus.setToolTipText("Yalnızca paketi teslim alırken gösterin.");
+            panel.add(tus,BorderLayout.SOUTH);
+        }else{
+            var not=yazi("Döndürmek için kutuyu sürükleyin",13,Font.PLAIN,SOLUK);
+            not.setHorizontalAlignment(JLabel.CENTER);
+            panel.add(not,BorderLayout.SOUTH);
+        }
+        return panel;
+    }
+
     private void takipDetayi(JPanel alan, Kargo kargo) {
         var ozet=new TakipOzeti(sistem,kargo);
         alan.add(ozet);
@@ -134,34 +184,26 @@ final class TakipSayfasi extends Sayfa {
                 if(alan.isShowing()) sayfaAc("takip");
             });
         });
-        harita.setAlignmentX(Component.LEFT_ALIGNMENT);
-        Runnable boyutlandir=()->{
-            int uygun=pencere.getContentPane().getHeight()-386-ozet.ekYukseklik();
-            int yukseklik=Math.clamp(uygun,240,ozet.ekYukseklik()>0?332:370);
-            if(harita.isPreferredSizeSet() && harita.getPreferredSize().height==yukseklik) return;
-            harita.setPreferredSize(new Dimension(680,yukseklik));
-            harita.setMaximumSize(new Dimension(Integer.MAX_VALUE,yukseklik));
-            alan.revalidate();
-        };
-        boyutlandir.run();
-        alan.addHierarchyBoundsListener(new java.awt.event.HierarchyBoundsAdapter(){
-            public void ancestorResized(java.awt.event.HierarchyEvent e){boyutlandir.run();}
-        });
-        alan.add(harita);
+        JPanel takip = yatay(14);
+        takip.add(harita);
+        if (aktifHesap.getRol() == HesapRolu.MUSTERI)
+            takip.add(qrKart(kargo), BorderLayout.EAST);
+        takip.setPreferredSize(new Dimension(740,350));
+        takip.setMaximumSize(new Dimension(Integer.MAX_VALUE,350));
+        alan.add(takip);
         alan.add(Box.createVerticalStrut(12));
         JButton fis = dugme("Fişi göster",false);
         fis.addActionListener(e -> fisGoster(kargo));
         JButton kaydet = dugme("Fişi kaydet",false);
         kaydet.addActionListener(e -> fisKaydet(kargo));
-        JButton diger = dugme("Kargo listesi",true);
+        JButton diger = dugme("Kargo listesi",false);
         diger.addActionListener(e -> pencere.takipAc(""));
         JPanel tuslar = islemler(diger,fis,kaydet);
         String no = kargo.getTakipNumarasi();
         if (!kargo.kapandiMi() && aktifHesap.getRol() != HesapRolu.MUSTERI) {
             if (sistem.elleKayit(kargo) && sistem.iptalOlur(no)) {
                 tuslar.add(islem("İptal et","takip",() -> {
-                    if (JOptionPane.showConfirmDialog(pencere,no + " iptal edilsin mi?","Kargo iptali",
-                            JOptionPane.YES_NO_OPTION)==JOptionPane.YES_OPTION) sistem.kayitIptal(aktifHesap,no);
+                    if (Pencere.onay(pencere,no + " iptal edilsin mi?","Kargo iptali","Kargoyu iptal et")) sistem.kayitIptal(aktifHesap,no);
                 }));
             }
             if (kargo.atanabilir()) tuslar.add(islem("Kurye ata","takip",() -> kuryeSec(kargo)));
@@ -211,14 +253,14 @@ final class TakipSayfasi extends Sayfa {
         alan.add(detay);
         alan.add(Box.createVerticalStrut(18));
         alan.add(yazi("Hareket geçmişi",19,Font.BOLD,LACIVERT));
+        var gecmis = listeKarti();
+        alan.add(Box.createVerticalStrut(10));
+        alan.add(gecmis);
         for (KargoHareketi h : kargo.getHareketler().reversed()) {
-            alan.add(Box.createVerticalStrut(9));
-            JPanel satir = kart();
-            satir.setLayout(new BorderLayout(12,8));
+            JPanel satir = listeSatiri(gecmis);
             satir.add(yazi(h.getKonum() + "   ·   " + h.getDurum().getBaslik(),14,Font.BOLD,LACIVERT),BorderLayout.CENTER);
             satir.add(yazi(h.getZaman(),13,Font.PLAIN,SOLUK),BorderLayout.EAST);
             satir.add(yazi(h.getAciklama(),13,Font.PLAIN,SOLUK),BorderLayout.SOUTH);
-            alan.add(satir);
         }
     }
 

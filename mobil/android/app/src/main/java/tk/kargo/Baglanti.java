@@ -10,16 +10,19 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 final class Baglanti {
     // Masaüstünün gösterdiği sertifika izi yalnızca bu bağlantı için geçerlidir.
     static String gonder(String ip, String iz, String form) throws Exception {
-        if (!ip.matches("[0-9.]{7,15}") || !iz.matches("[0-9a-f]{16}")) throw new IOException();
-        var tls = SSLContext.getInstance("TLS");
-        tls.init(null, new TrustManager[]{new Kimlik(iz)}, null);
-        var url = new URL("https://" + ip + ":8787/mobil");
+        boolean bulut = ip.matches("[a-z0-9-]{1,63}\\.trycloudflare\\.com");
+        if (!bulut && (!ip.matches("[0-9.]{7,15}") || !iz.matches("[0-9a-f]{16}"))) throw new IOException();
+        var url = new URL("https://" + ip + (bulut ? "/mobil" : ":8787/mobil"));
         HttpsURLConnection bag = (HttpsURLConnection)url.openConnection(Proxy.NO_PROXY);
-        bag.setSSLSocketFactory(tls.getSocketFactory());
-        bag.setHostnameVerifier((host, oturum) -> host.equals(ip) && oturum.isValid());
+        if (!bulut) {
+            var tls = SSLContext.getInstance("TLS");
+            tls.init(null, new TrustManager[]{new Kimlik(iz)}, null);
+            bag.setSSLSocketFactory(tls.getSocketFactory());
+            bag.setHostnameVerifier((host, oturum) -> host.equals(ip) && oturum.isValid());
+        }
         bag.setInstanceFollowRedirects(false);
         bag.setConnectTimeout(5000);
-        bag.setReadTimeout(8000);
+        bag.setReadTimeout(bulut ? 90000 : 8000);
         bag.setRequestMethod("POST");
         bag.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
         bag.setDoOutput(true);

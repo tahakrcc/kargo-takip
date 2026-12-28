@@ -14,9 +14,9 @@ public class UrunGorseli extends JPanel {
         Graphics2D g = (Graphics2D) grafik.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
         int w=getWidth(), h=getHeight();
-        int renk = urunId == 1 ? 0xd8e4ff : urunId == 2 ? 0xffe7ca : 0xd4ede6;
+        int renk = Tema.koyu ? 0x9cabb8 : 0xe4eaf0;
         g.setPaint(new GradientPaint(0,0,new Color(renk).brighter(),w/2f,h,new Color(renk)));
-        g.fillRoundRect(0,0,w,h,20,20);
+        g.fillRoundRect(0,0,w,h,14,14);
         g.translate(w/2.0,h/2.0);
         double olcek=Math.min(w/184.0,h/182.0);
         g.scale(olcek,olcek);

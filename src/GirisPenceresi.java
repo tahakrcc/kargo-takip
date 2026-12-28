@@ -2,10 +2,10 @@ import javax.swing.*;
 import java.awt.*;
 
 public class GirisPenceresi extends JFrame {
-    private final UygulamaVerisi veri;
+    private UygulamaVerisi veri;
     private final VeriDeposu depo;
-    private final KargoSistemi sistem;
-    private final HesapServisi hesapServisi;
+    private KargoSistemi sistem;
+    private HesapServisi hesapServisi;
     private final JTextField kullaniciAdi = new JTextField();
     private final JPasswordField parola = new JPasswordField();
     private final ModernDugme giris = new ModernDugme("Giriş yap", ArayuzStili.ANA, Color.WHITE);
@@ -25,18 +25,18 @@ public class GirisPenceresi extends JFrame {
         setSize(1120, 730);
         setLocationRelativeTo(null);
         setLayout(new GridLayout(1,2));
-        GirisTanitimPaneli sol = new GirisTanitimPaneli(false);
+        Manzara sol = new Manzara(true,sistem.sim());
         JPanel tanitim = sutun();
         tanitim.setBorder(BorderFactory.createEmptyBorder(40,44,0,0));
         JLabel logo = etiket("TK Kargo", 23, Font.BOLD, Color.WHITE);
         logo.setIcon(new Simge("logo",36));
         logo.setIconTextGap(11);
-        tanitim.add(logo);
+        tanitim.add(Tema.marka(logo));
         tanitim.add(Box.createVerticalStrut(53));
-        tanitim.add(etiket("Malatya’nın", 43, Font.BOLD, Color.WHITE));
-        tanitim.add(etiket("her köşesine.", 43, Font.BOLD, ArayuzStili.ALTIN));
+        tanitim.add(etiket("Gönderileriniz", 39, Font.BOLD, Color.WHITE));
+        tanitim.add(etiket("tek ekranda.", 39, Font.BOLD, new Color(0x80e1cb)));
         tanitim.add(Box.createVerticalStrut(15));
-        tanitim.add(etiket("Mağazadan kapınıza, adım adım takip.", 16, Font.PLAIN, Color.WHITE));
+        tanitim.add(etiket("Siparişten teslimata her adımı takip edin.", 16, Font.PLAIN, Color.WHITE));
         sol.add(tanitim,BorderLayout.NORTH);
         add(sol);
         sag.setBackground(Color.WHITE);
@@ -48,6 +48,11 @@ public class GirisPenceresi extends JFrame {
         kullaniciAdi.addActionListener(e -> parola.requestFocusInWindow());
         parola.addActionListener(e -> girisYap());
         formAc(false);
+    }
+
+    void yoneticiGirisi() {
+        kullaniciAdi.setText("admin");
+        parola.requestFocusInWindow();
     }
 
     private JPanel sutun() {
@@ -111,21 +116,22 @@ public class GirisPenceresi extends JFrame {
         form.add(Box.createVerticalStrut(10));
         durum.setText(" ");
         form.add(durum);
-        JButton mobil = new ModernDugme("Telefon bağla", ArayuzStili.ACIK, ArayuzStili.ANA);
+        JButton mobil = new ModernDugme("Telefon bağla", Color.WHITE, ArayuzStili.KOYU);
         mobil.setMaximumSize(new Dimension(362, 38));
         mobil.setPreferredSize(new Dimension(362, 38));
         mobil.setAlignmentX(LEFT_ALIGNMENT);
         mobil.addActionListener(e -> MobilSunucu.goster(this, veri, depo));
         form.add(mobil);
         sag.add(form);
+        Tema.uygula(sag);
         sag.revalidate();
         sag.repaint();
         SwingUtilities.invokeLater(ad::requestFocusInWindow);
     }
 
     private JButton sekme(String metin, String simge, boolean takip, boolean secili) {
-        var tus = new ModernDugme(metin,secili ? ArayuzStili.ACIK : Color.WHITE,
-            secili ? ArayuzStili.ANA : ArayuzStili.SOLUK);
+        var tus = new ModernDugme(metin,secili ? ArayuzStili.KOYU : Color.WHITE,
+            secili ? Color.WHITE : ArayuzStili.SOLUK);
         tus.setIcon(new Simge(simge,18));
         tus.setSelected(secili);
         tus.setToolTipText(takip ? "Giriş yapmadan kargo takibi" : "Hesaba giriş yap");
@@ -154,13 +160,18 @@ public class GirisPenceresi extends JFrame {
     }
 
     private void hataYaz(String hata) {
-        durum.setForeground(new Color(0xb82e41));
+        durum.setForeground(Tema.koyu ? new Color(0xffabb0) : ArayuzStili.UYARI);
         durum.setText(hata);
     }
 
     private void girisYap() {
         if (yonlendiriliyor) return;
         try {
+            if (depo!=null && depo.bulut!=null) {
+                veri = depo.yukle();
+                hesapServisi = veri.getHesapServisi();
+                sistem = veri.getKargoSistemi();
+            }
             Hesap hesap = hesapServisi.girisYap(kullaniciAdi.getText(), new String(parola.getPassword()));
             yonlendiriliyor = true;
             giris.setEnabled(false);
@@ -174,6 +185,8 @@ public class GirisPenceresi extends JFrame {
             });
             zamanlayici.setRepeats(false);
             zamanlayici.start();
+        } catch (java.io.IOException hata) {
+            hataYaz("Bulut bağlantısını kontrol edin.");
         } catch (IllegalArgumentException hata) {
             hataYaz("Kullanıcı adı veya parola hatalı. Tekrar deneyin.");
             parola.setText("");

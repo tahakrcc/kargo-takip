@@ -17,6 +17,25 @@ final class Finans implements java.io.Serializable {
     private boolean dahil(Kargo k){
         return k.getDurum()!=KargoDurumu.IPTAL && k.getDurum()!=KargoDurumu.HAZIRLANIYOR;
     }
+    private int ucret(Kargo k){
+        return s.iadeKargosuMu(k) || k.getDurum()==KargoDurumu.IADE_EDILDI && s.alim().kaynak(k)==null?0:k.getUcret();
+    }
+    Map<String,Long> gunlukNet(Hesap a){
+        Yonetim.yetki(a);
+        var sonuc=new LinkedHashMap<String,Long>();
+        var gun=java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy");
+        for(int i=6;i>=0;i--) sonuc.put(SunumSaati.simdi().minusDays(i).format(gun),0L);
+        for(var k:s.kargolariGetir()) if(dahil(k)){
+            var kabul=k.getHareketler().stream().filter(h->h.getDurum()==KargoDurumu.KABUL_EDILDI)
+                .findFirst().orElse(k.getHareketler().getFirst());
+            sonuc.computeIfPresent(kabul.getZamanDegeri().format(gun),(t,tl)->tl+ucret(k));
+            if(k.getDurum()==KargoDurumu.TAZMIN)
+                for(var d:s.olaylar().liste(a)) if(d.no().equals(k.getTakipNumarasi()))
+                    sonuc.computeIfPresent(k.getHareketler().getLast().getZamanDegeri().format(gun),(t,tl)->tl-d.tl());
+        }
+        for(var g:giderler) sonuc.computeIfPresent(g.tarih().split(" ")[0],(t,tl)->tl-g.tl());
+        return sonuc;
+    }
     String rapor(Hesap a,HesapServisi hs){
         Yonetim.yetki(a);
         var tazmin=new HashMap<String,Integer>();
@@ -34,7 +53,7 @@ final class Finans implements java.io.Serializable {
             int i=0;
             for(Kargo k:grup){
                 String no=k.getTakipNumarasi();
-                int tl=s.iadeKargosuMu(k) || k.getDurum()==KargoDurumu.IADE_EDILDI && s.alim().kaynak(k)==null?0:k.getUcret();
+                int tl=ucret(k);
                 int zarar=tazmin.getOrDefault(no,0);
                 long pay=genel/grup.size()+(i++<genel%grup.size()?1:0)+zarar;
                 giren+=tl; cikan+=zarar;

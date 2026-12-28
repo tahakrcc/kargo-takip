@@ -1,5 +1,6 @@
 public enum IadeDurumu {
     BEKLIYOR("Görevli onayı bekliyor"),
+    ALIM_BEKLIYOR("Evden alım bekliyor"),
     KARGODA("İade kargoda"),
     REDDEDILDI("Reddedildi"),
     TAMAMLANDI("İade tamamlandı");

@@ -5,6 +5,20 @@ public class Hesap implements java.io.Serializable {
     private static final long serialVersionUID = 1L;
     private final String kullaniciAdi;
     private String parola;
+    private byte[] tuz, parolaOzeti;
+
+    // Eski yerel kayıtlar da ilk bulut aktarımında dönüştürülür.
+    void parolayiKoru() {
+        if (parola == null) return;
+        tuz = new java.security.SecureRandom().generateSeed(16);
+        parolaOzeti = BulutKaydi.parola(parola, tuz);
+        parola = null;
+    }
+
+    boolean ayniKimlik(Hesap diger) {
+        return diger != null && rol == diger.rol && telefon.equals(diger.telefon)
+            && java.util.Arrays.equals(parolaOzeti, diger.parolaOzeti);
+    }
     private String ad;
     private String telefon;
     private final HesapRolu rol;
@@ -83,7 +97,8 @@ public class Hesap implements java.io.Serializable {
     void envanterdenCikar(Urun urun, int adet) { envanter.cikar(urun, adet); }
 
     boolean parolaDogruMu(String girilenParola) {
-        return parola.equals(girilenParola);
+        if (parola != null) return parola.equals(girilenParola);
+        return girilenParola != null && java.security.MessageDigest.isEqual(parolaOzeti, BulutKaydi.parola(girilenParola, tuz));
     }
 
     private List<Urun> favoriler;
@@ -154,7 +169,10 @@ public class Hesap implements java.io.Serializable {
         if (!this.telefon.equals(telefon)) telefonAyir();
         this.ad = ad;
         this.telefon = telefon;
-        if (!yeniParola.isEmpty()) parola = yeniParola;
+        if (!yeniParola.isEmpty()) {
+            parola = yeniParola;
+            if (tuz != null) parolayiKoru();
+        }
     }
 
 }

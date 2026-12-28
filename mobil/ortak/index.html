@@ -3,11 +3,32 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src https://tile.openstreetmap.org; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: https://tile.openstreetmap.org; media-src 'self' blob:; form-action 'none'; base-uri 'none'">
 <title>TK Kargo</title>
 <link rel="stylesheet" href="stil.css">
 </head>
 <body>
+<dialog id="onay" aria-labelledby="islemBasligi" aria-describedby="islemOzeti">
+  <small></small>
+  <h2 id="islemBasligi"></h2>
+  <p id="islemOzeti"></p>
+  <div class="satir">
+    <button type="button" class="tus ikincil" autofocus>Vazgeç</button>
+    <button type="button" class="tus" value="onay"></button>
+  </div>
+</dialog>
+<dialog id="tema" aria-labelledby="temaBasligi">
+<h2 id="temaBasligi">Görünüm</h2>
+<button value="0">Açık</button>
+<button value="1">Koyu</button>
+<button value="2">Otomatik <small>19.00 – 07.00 arası koyu</small></button>
+<button type="button">Vazgeç</button>
+</dialog>
+<dialog id="kamera" aria-label="QR tarayıcı">
+  <h3>QR kodunu çerçeveye getirin</h3>
+  <video playsinline muted autoplay></video>
+  <button type="button" class="tus ikincil">Vazgeç</button>
+</dialog>
 <main></main>
 <nav></nav>
 <div id="uyari" role="status" hidden></div>

@@ -22,7 +22,7 @@ public class ModernDugme extends JButton {
         this.zemin = zemin;
 
         setUI(new BasicButtonUI());
-        setFont(ArayuzStili.yazi(14, Font.BOLD));
+        setFont(ArayuzStili.yazi(13, Font.BOLD));
         setAlignmentX(LEFT_ALIGNMENT);
         setIconTextGap(10);
         setForeground(yazi);
@@ -31,7 +31,7 @@ public class ModernDugme extends JButton {
         setFocusPainted(false);
         setOpaque(false);
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        setBorder(javax.swing.BorderFactory.createEmptyBorder(11, 15, 11, 15));
+        setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 15, 10, 15));
         setRolloverEnabled(true);
     }
 
@@ -41,30 +41,53 @@ public class ModernDugme extends JButton {
         repaint();
     }
 
+    private boolean koyuTus(){
+        return Tema.koyu && (Color.WHITE.equals(zemin) || ArayuzStili.ZEMIN.equals(zemin) || ArayuzStili.ACIK.equals(zemin));
+    }
+
+    static boolean kritik(String metin) {
+        return switch (metin) {
+            case "Sil", "Adresi sil", "İptal et", "Kargoyu iptal et", "Siparişi iptal et",
+                 "Reddet", "Gönderiyi reddet", "Ekipten çıkar", "Yedeğe dön", "Bağlantıyı durdur",
+                 "Bağlantıyı kes", "Çıkar", "Kaldır", "Sepetten çıkar", "Teslim edilemedi", "Çıkış yap" -> true;
+            default -> false;
+        };
+    }
+
+    @Override
+    public Color getForeground(){
+        if (!koyuTus()) return super.getForeground();
+        return ArayuzStili.UYARI.equals(super.getForeground()) ? new Color(0xffabac) : Tema.METIN;
+    }
+
     @Override
     protected void paintComponent(Graphics grafik) {
         Graphics2D g = (Graphics2D) grafik.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        boolean secili = zemin.equals(ArayuzStili.SECILI);
+        boolean secili = ArayuzStili.AKTIF.equals(zemin);
         boolean menu = zemin.getAlpha()==0 || secili;
-        boolean ana = zemin.equals(ArayuzStili.ANA);
-        boolean beyaz = zemin.equals(Color.WHITE);
-        boolean uzerinde = getModel().isRollover() && isEnabled();
-        Color renk = zemin;
-        if (!isEnabled()) renk = new Color(0xe4ebeb);
-        else if (getModel().isPressed() || uzerinde) {
-            if (menu && !secili) renk = new Color(0x244850);
-            else if (ana) renk = new Color(0x00564e);
-            else renk = beyaz ? new Color(0xf0f7f7) : new Color(0xc9e9e2);
-            if (getModel().isPressed()) renk = renk.darker();
-        }
+        boolean beyaz = Color.WHITE.equals(zemin);
         int w=getWidth(), h=getHeight();
-        g.setPaint(ana && renk.equals(zemin)
-            ? new java.awt.GradientPaint(0,0,new Color(0x007b6d),0,h,ArayuzStili.ANA) : renk);
-        g.fillRoundRect(0,0,w,h,19,19);
+        Color renk = zemin;
+        if(koyuTus()) renk = ArayuzStili.ACIK.equals(zemin) ? ArayuzStili.AKTIF : new Color(0x243e51);
+        if (!isEnabled()) renk = Tema.koyu ? new Color(0x344959) : new Color(0xe6ebef);
+        else if (getModel().isPressed() || getModel().isRollover()) {
+            if (menu && !secili) renk = new Color(0x213c51);
+            else if (koyuTus()) renk = new Color(0x325167);
+            else if (beyaz) renk = new Color(0xf0f5f7);
+            else if (Color.WHITE.equals(getForeground())) renk = renk.darker();
+            else renk = renk.brighter();
+            if (getModel().isPressed()) renk = beyaz && !koyuTus() ? ArayuzStili.CIZGI : renk.darker();
+        }
+        g.setColor(renk);
+        g.fillRoundRect(0,0,w,h,14,14);
         if (beyaz) {
-            g.setColor(ArayuzStili.CIZGI);
-            g.drawRoundRect(0,0,w-1,h-1,19,19);
+            g.setColor(koyuTus()?new Color(0x506a7f):ArayuzStili.KENAR);
+            g.drawRoundRect(0,0,w-1,h-1,14,14);
+        }
+        if(secili) {
+            g.setColor(new Color(0x76deca));
+            g.fillRoundRect(0,8,3,h-16,3,3);
         }
         if (sayac>0) {
             String metin = sayac>99 ? "99+" : Integer.toString(sayac);
@@ -72,15 +95,15 @@ public class ModernDugme extends JButton {
             var olcu=g.getFontMetrics();
             int genislik=Math.max(23,olcu.stringWidth(metin)+12);
             int x=w-genislik-11;
-            g.setColor(secili ? ArayuzStili.KOYU : ArayuzStili.ALTIN);
+            g.setColor(new Color(0x325269));
             g.fillRoundRect(x,(h-21)/2,genislik,21,20,20);
-            g.setColor(secili ? Color.WHITE : ArayuzStili.KOYU);
+            g.setColor(Color.WHITE);
             g.drawString(metin,x+(genislik-olcu.stringWidth(metin))/2,(h+olcu.getAscent()-olcu.getDescent())/2);
         }
         if (isFocusOwner()) {
-            g.setColor(ana || menu && !secili ? ArayuzStili.ALTIN : ArayuzStili.ANA);
+            g.setColor(menu || koyuTus() || Color.WHITE.equals(getForeground()) ? ArayuzStili.ALTIN : ArayuzStili.ANA);
             g.setStroke(new java.awt.BasicStroke(2));
-            g.drawRoundRect(1,1,w-3,h-3,17,17);
+            g.drawRoundRect(1,1,w-3,h-3,12,12);
         }
         g.dispose();
         super.paintComponent(grafik);

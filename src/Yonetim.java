@@ -2,7 +2,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 
-public final class Yonetim implements java.io.Serializable {
+public final class Yonetim implements Fiyatlandirma, java.io.Serializable {
     private static final long serialVersionUID = 1L;
     private Tarife tarife = Tarife.standart();
     private Map<String, String> hedefler;
@@ -33,6 +33,7 @@ public final class Yonetim implements java.io.Serializable {
         return List.copyOf(gunluk.reversed());
     }
 
+    @Override
     public Tarife tarife() { return tarife; }
 
     public void tarifeDegistir(Hesap h, Tarife yeni) {
@@ -73,6 +74,7 @@ public final class Yonetim implements java.io.Serializable {
         return hedefler == null ? "Herkes" : hedefler.getOrDefault(kod, "Herkes");
     }
 
+    @Override
     public Map<String, Integer> uygunKuponlar(Hesap h) {
         Map<String, Integer> uygun = new LinkedHashMap<>();
         kuponlar.forEach((kod, yuzde) -> {
@@ -82,6 +84,7 @@ public final class Yonetim implements java.io.Serializable {
         return Collections.unmodifiableMap(uygun);
     }
 
+    @Override
     public int indirim(Hesap h, String kod, int tutar) {
         if (kod == null || kod.isBlank()) return 0;
         Integer yuzde = uygunKuponlar(h).get(kod.strip().toUpperCase(Locale.ROOT));

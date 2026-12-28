@@ -19,7 +19,7 @@ public final class SecimStili extends BasicComboBoxUI {
                 g.translate(getWidth()/2,getHeight()/2);
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
                 g.setStroke(new BasicStroke(2,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-                g.setColor(ArayuzStili.ANA);
+                g.setColor(comboBox.getForeground());
                 g.drawPolyline(new int[]{-4,0,4},new int[]{-2,2,-2},3);
                 g.dispose();
             }
@@ -32,7 +32,7 @@ public final class SecimStili extends BasicComboBoxUI {
 
     public void paint(Graphics g,JComponent c) {
         var g2=(Graphics2D)g.create();
-        g2.setColor(Color.WHITE);
+        g2.setColor(c.getBackground());
         g2.fillRoundRect(1,1,c.getWidth()-2,c.getHeight()-2,14,14);
         new AlanKenari().paintBorder(c,g2,0,0,c.getWidth(),c.getHeight());
         paintCurrentValue(g2,rectangleForCurrentValue(),false);

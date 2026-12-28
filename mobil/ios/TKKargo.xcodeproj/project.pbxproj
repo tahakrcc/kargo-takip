@@ -7,27 +7,72 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1077E12B76C47CF0606ED732 /* KargoWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 9ED82143F3B2E765918B0619 /* KargoWidget.appex */; };
+		2096EF6D10CB3434574F5670 /* Takip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2770A5B5E132FE83721B5471 /* Takip.swift */; };
 		3762E6407DF99EADF16EDADE /* stil.css in Resources */ = {isa = PBXBuildFile; fileRef = ACB73E9CFFE6723806620952 /* stil.css */; };
 		46DB04DD4C5887F65FE019E2 /* TKKargo.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBC64365975D615F3BA7E675 /* TKKargo.swift */; };
+		620DB91E235126A03F23B504 /* KargoWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C17DD87106383137CD20967 /* KargoWidget.swift */; };
 		7FD89B880202C60C3D7DB080 /* harita.js in Resources */ = {isa = PBXBuildFile; fileRef = DB38D56BE9D0D43AE7629EEF /* harita.js */; };
 		902F6721D02C89920E8D4CD0 /* app.js in Resources */ = {isa = PBXBuildFile; fileRef = 0EED2C9BDC523CCFAF4C19BE /* app.js */; };
+		913E3082A294CF91CB02C4BF /* TelefonDestegi.swift in Sources */ = {isa = PBXBuildFile; fileRef = C31AC3162EF08422214E3C13 /* TelefonDestegi.swift */; };
 		C4CDE0A95D885A454A7D3B0E /* index.html in Resources */ = {isa = PBXBuildFile; fileRef = FB1059FBFC23314D32B6E701 /* index.html */; };
 		CC2096BDC54953BE66E7B5F0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4E3EA9CCEB83BE9A631DEC44 /* Assets.xcassets */; };
+		EC75310A70C31C84F2804411 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2178ECA9A6881B62D7CED23E /* Foundation.framework */; };
+		FB2C83D054CDD47E1BF7B03E /* Takip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2770A5B5E132FE83721B5471 /* Takip.swift */; };
 		FC11B512D743FD841FF4B826 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2178ECA9A6881B62D7CED23E /* Foundation.framework */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		5DA5DF9650DC99367C3AF8C3 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6FAF70B7E908FE7237326303 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A9443385CF357DE4C5239166;
+			remoteInfo = KargoWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		0E4E287D5F1AFE111BCB3E20 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				1077E12B76C47CF0606ED732 /* KargoWidget.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		0EED2C9BDC523CCFAF4C19BE /* app.js */ = {isa = PBXFileReference; includeInIndex = 1; name = app.js; path = ../ortak/app.js; sourceTree = "<group>"; };
+		1C17DD87106383137CD20967 /* KargoWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KargoWidget.swift; sourceTree = "<group>"; };
 		2178ECA9A6881B62D7CED23E /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		23D46C94977D2E469BFB55A1 /* Kargo.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Kargo.plist; sourceTree = "<group>"; };
+		2770A5B5E132FE83721B5471 /* Takip.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Takip.swift; sourceTree = "<group>"; };
+		45B2FF86C7A903501562D9B2 /* Kargo.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Kargo.entitlements; sourceTree = "<group>"; };
 		4E3EA9CCEB83BE9A631DEC44 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		746B9DE2BA31B2CE9B34A792 /* Widget.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Widget.plist; sourceTree = "<group>"; };
+		9ED82143F3B2E765918B0619 /* KargoWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = KargoWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		ACB73E9CFFE6723806620952 /* stil.css */ = {isa = PBXFileReference; includeInIndex = 1; name = stil.css; path = ../ortak/stil.css; sourceTree = "<group>"; };
 		C18FD1D800477ECABAEC0B16 /* TKKargo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TKKargo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C31AC3162EF08422214E3C13 /* TelefonDestegi.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TelefonDestegi.swift; sourceTree = "<group>"; };
 		DB38D56BE9D0D43AE7629EEF /* harita.js */ = {isa = PBXFileReference; includeInIndex = 1; name = harita.js; path = ../ortak/harita.js; sourceTree = "<group>"; };
 		FB1059FBFC23314D32B6E701 /* index.html */ = {isa = PBXFileReference; includeInIndex = 1; name = index.html; path = ../ortak/index.html; sourceTree = "<group>"; };
 		FBC64365975D615F3BA7E675 /* TKKargo.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TKKargo.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		BF73A0B3DA1C4BB4DD9B67F2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EC75310A70C31C84F2804411 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		F2E3603320D67430F9947DB0 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -58,6 +103,12 @@
 				ACB73E9CFFE6723806620952 /* stil.css */,
 				DB38D56BE9D0D43AE7629EEF /* harita.js */,
 				4E3EA9CCEB83BE9A631DEC44 /* Assets.xcassets */,
+				2770A5B5E132FE83721B5471 /* Takip.swift */,
+				C31AC3162EF08422214E3C13 /* TelefonDestegi.swift */,
+				1C17DD87106383137CD20967 /* KargoWidget.swift */,
+				746B9DE2BA31B2CE9B34A792 /* Widget.plist */,
+				23D46C94977D2E469BFB55A1 /* Kargo.plist */,
+				45B2FF86C7A903501562D9B2 /* Kargo.entitlements */,
 			);
 			sourceTree = "<group>";
 		};
@@ -73,6 +124,7 @@
 			isa = PBXGroup;
 			children = (
 				C18FD1D800477ECABAEC0B16 /* TKKargo.app */,
+				9ED82143F3B2E765918B0619 /* KargoWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -87,15 +139,34 @@
 				F6D41FF081A141C3EB3F6088 /* Sources */,
 				F2E3603320D67430F9947DB0 /* Frameworks */,
 				72A71622581420433D9998DC /* Resources */,
+				0E4E287D5F1AFE111BCB3E20 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				4E5FF973D8EBEAAA1A32F05C /* PBXTargetDependency */,
 			);
 			name = TKKargo;
 			productName = TKKargo;
 			productReference = C18FD1D800477ECABAEC0B16 /* TKKargo.app */;
 			productType = "com.apple.product-type.application";
+		};
+		A9443385CF357DE4C5239166 /* KargoWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A36E3A5EE57813B184CB96B6 /* Build configuration list for PBXNativeTarget "KargoWidget" */;
+			buildPhases = (
+				52618DDD00317A2FE68ACEAA /* Sources */,
+				BF73A0B3DA1C4BB4DD9B67F2 /* Frameworks */,
+				906DA130E79A9C7A1E9C3091 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = KargoWidget;
+			productName = KargoWidget;
+			productReference = 9ED82143F3B2E765918B0619 /* KargoWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -122,6 +193,7 @@
 			projectRoot = "";
 			targets = (
 				3EBE7FC529717B846CDF5FEF /* TKKargo */,
+				A9443385CF357DE4C5239166 /* KargoWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -139,20 +211,68 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		906DA130E79A9C7A1E9C3091 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		52618DDD00317A2FE68ACEAA /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FB2C83D054CDD47E1BF7B03E /* Takip.swift in Sources */,
+				620DB91E235126A03F23B504 /* KargoWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		F6D41FF081A141C3EB3F6088 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				46DB04DD4C5887F65FE019E2 /* TKKargo.swift in Sources */,
+				2096EF6D10CB3434574F5670 /* Takip.swift in Sources */,
+				913E3082A294CF91CB02C4BF /* TelefonDestegi.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		4E5FF973D8EBEAAA1A32F05C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = KargoWidget;
+			target = A9443385CF357DE4C5239166 /* KargoWidget */;
+			targetProxy = 5DA5DF9650DC99367C3AF8C3 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		3600D0CF84625FD5B9284330 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = Kargo.entitlements;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Widget.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "TK Kargo";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = tk.kargo.mobil.widget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		9007B3F6C7793ECC474982B5 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -220,10 +340,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = Kargo.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Kargo.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "TK Kargo";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Masaüstü ile eşleştirmek için QR kodunu tarayın.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Kargolarınızı aynı ağdaki TK Kargo masaüstü uygulamasıyla eşleştirmek için izin verin.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Aktif teslimatlarda konumunuzu operasyon ve kargo takip ekranlarıyla paylaşın.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
@@ -290,16 +414,42 @@
 			};
 			name = Release;
 		};
+		DCC614164C8380C3CA578C8F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = Kargo.entitlements;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Widget.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "TK Kargo";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = tk.kargo.mobil.widget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 		E39E19EE523DC175825E8182 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = Kargo.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Kargo.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "TK Kargo";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Masaüstü ile eşleştirmek için QR kodunu tarayın.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Kargolarınızı aynı ağdaki TK Kargo masaüstü uygulamasıyla eşleştirmek için izin verin.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Aktif teslimatlarda konumunuzu operasyon ve kargo takip ekranlarıyla paylaşın.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
@@ -328,6 +478,15 @@
 			buildConfigurations = (
 				9007B3F6C7793ECC474982B5 /* Debug */,
 				D5ED44D62979AB1E8F1BAEF2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A36E3A5EE57813B184CB96B6 /* Build configuration list for PBXNativeTarget "KargoWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DCC614164C8380C3CA578C8F /* Release */,
+				3600D0CF84625FD5B9284330 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

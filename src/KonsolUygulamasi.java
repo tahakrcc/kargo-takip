@@ -25,7 +25,7 @@ public class KonsolUygulamasi {
 
     private String ilkBaglantiBul(String[] args) {
         for (String arg : args) {
-            if (!arg.equals("--sunum")) return arg;
+            if (!java.util.Set.of("--sunum","--bulut","--yerel").contains(arg)) return arg;
         }
         return "";
     }
@@ -33,6 +33,7 @@ public class KonsolUygulamasi {
     public void baslat() {
         if (!ilkBaglanti.isBlank()) kargolar.girissizTakip(ilkBaglanti);
         while (true) {
+            if (!oturum.yenile()) return;
             TerminalGorunumu.temizle();
             TerminalGorunumu.anaBaslik("TK KARGO");
             TerminalGorunumu.secenek("01", "Hesap girişi", "Alışveriş ve gönderi işlemleri");
@@ -68,6 +69,7 @@ public class KonsolUygulamasi {
 
     private void musteriMenusu() {
         while (true) {
+            if (!oturum.yenile()) return;
             TerminalGorunumu.temizle();
             TerminalGorunumu.anaBaslik(oturum.hesap().getAd() + " · Müşteri");
             TerminalGorunumu.secenek("01", "Mağaza", "Ürün ara ve seç");
@@ -142,9 +144,10 @@ public class KonsolUygulamasi {
     }
 
     private void kuryeMenusu() {
-        Hesap hesap = oturum.hesap();
-        KargoSistemi sistem = oturum.sistem();
         while (true) {
+            if (!oturum.yenile()) return;
+            Hesap hesap = oturum.hesap();
+            KargoSistemi sistem = oturum.sistem();
             try {
                 TerminalGorunumu.anaBaslik("KURYE PANELİ  ·  " + hesap.getKurye());
                 gorevleriYazdir(sistem, hesap);
@@ -200,6 +203,7 @@ public class KonsolUygulamasi {
     private void depoMenusu() {
         Sube sube = oturum.sec(List.of(Sube.values()));
         while (true) {
+            if (!oturum.yenile()) return;
             Depo d = oturum.sistem().depo(oturum.hesap(),sube);
             TerminalGorunumu.bolum(
                     sube
@@ -236,6 +240,7 @@ public class KonsolUygulamasi {
 
     private void anaMenu() {
         while (true) {
+            if (!oturum.yenile()) return;
             TerminalGorunumu.temizle();
             TerminalGorunumu.anaBaslik(
                     oturum.hesap().getAd() + " · " + oturum.hesap().getRol().getBaslik());
@@ -295,6 +300,7 @@ public class KonsolUygulamasi {
 
     private void gorevliMenusu() {
         while (true) {
+            if (!oturum.yenile()) return;
             gorevliSecenekleri();
             String secim = oturum.sor("\n  Seçim  ›  ");
             try {
@@ -335,6 +341,7 @@ public class KonsolUygulamasi {
 
     private boolean operasyon() {
         while (true) {
+            if (!oturum.yenile()) return false;
             var menu =
                     new OperasyonMenu(
                             new UygulamaVerisi(oturum.sistem(), oturum.hesaplar()),

@@ -7,7 +7,6 @@ import java.util.List;
 import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextArea;
@@ -22,8 +21,7 @@ final class HesapSayfalari extends Sayfa {
 
     private void telefonAyari(JButton dugme) {
         if (aktifHesap.telefonBagli()) {
-            if (JOptionPane.showConfirmDialog(pencere, "Telefonunuza kurye uyarıları gönderilmesini durdurmak istiyor musunuz?",
-                    "Telefon bağlantısı", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
+            if (Pencere.onay(pencere,"Telefonunuza kurye uyarıları gönderilmesini durdurmak istiyor musunuz?","Telefon bağlantısı","Bağlantıyı kes")) {
                 aktifHesap.telefonAyir();
                 sayfaAc("bildirimler");
             }
@@ -42,8 +40,7 @@ final class HesapSayfalari extends Sayfa {
             "3. Kodu gönderin ve telefonunuza gelen altı haneyi girin.",
             "ntfy.sh yalnızca bu konuyu, eşleştirme kodunu ve sıra mesajlarını alır."
         };
-        if (JOptionPane.showOptionDialog(pencere, aciklama, "Telefonu bağla", JOptionPane.DEFAULT_OPTION,
-                JOptionPane.PLAIN_MESSAGE, null, new String[]{"Kodu gönder", "Vazgeç"}, "Kodu gönder") != 0) return;
+        if (Pencere.secenek(pencere,aciklama,"Telefonu bağla",new String[]{"Kodu gönder", "Vazgeç"},"Kodu gönder") != 0) return;
         kodGonderiliyor = true;
         dugme.setEnabled(false);
         dugme.setText("Kod gönderiliyor…");
@@ -58,16 +55,14 @@ final class HesapSayfalari extends Sayfa {
                 try {
                     get();
                     for (int i = 3; i > 0; i--) {
-                        String kod = JOptionPane.showInputDialog(pencere,
-                            i == 3 ? "ntfy bildirimindeki 6 haneli kodu girin. Kod 5 dakika geçerli."
-                                : "Kod eşleşmedi. Kalan deneme hakkı " + i, "Telefonu doğrula", JOptionPane.PLAIN_MESSAGE);
+                        String kod = Pencere.sor(pencere,i == 3 ? "ntfy bildirimindeki 6 haneli kodu girin. Kod 5 dakika geçerli."
+                                : "Kod eşleşmedi. Kalan deneme hakkı " + i,"Telefonu doğrula","","Doğrula");
                         if (kod == null) return;
                         if (esleme.dogrula(kod)) return;
                     }
-                    JOptionPane.showMessageDialog(pencere, "Kod doğrulanamadı. Yeniden eşleştirin.");
+                    Pencere.uyari(pencere,"Kod doğrulanamadı. Yeniden eşleştirin.");
                 } catch (java.util.concurrent.ExecutionException hata) {
-                    JOptionPane.showMessageDialog(pencere,
-                        "Kod gönderilemedi. İnternet bağlantınızı kontrol edip yeniden deneyin.");
+                    Pencere.uyari(pencere,"Kod gönderilemedi. İnternet bağlantınızı kontrol edip yeniden deneyin.");
                 } catch (InterruptedException hata) {
                     Thread.currentThread().interrupt();
                 } finally {
@@ -93,19 +88,16 @@ final class HesapSayfalari extends Sayfa {
         JButton tumu = dugme("Tümünü okundu işaretle", false);
         tumu.setEnabled(sistem.okunmamisBildirimSayisi(aktifHesap)>0);
         tumu.addActionListener(olay -> { sistem.tumBildirimleriOku(aktifHesap); sayfaAc("bildirimler"); });
-        liste.add(tumu);
-        liste.add(Box.createVerticalStrut(15));
+        baslikEkle(liste, "Gelen kutusu", tumu);
         List<Bildirim> bildirimler = sistem.bildirimleriGetir(aktifHesap);
         if (bildirimler.isEmpty()) {
             liste.add(bosDurum("bildirimler","Henüz bildirim yok","Sipariş ve teslimat güncellemeleri burada görünecek.",null));
         }
+        var kutu = listeKarti();
+        if (!bildirimler.isEmpty()) liste.add(kutu);
         for (int i = bildirimler.size() - 1; i >= 0; i--) {
             Bildirim bildirim = bildirimler.get(i);
-            JPanel kart = kart();
-            kart.setLayout(new BorderLayout(10,0));
-            if (bildirim.oncekiTeslimat() != null) {
-                kart.add(new Rozet("kurye",bildirim.okunduMu() ? SOLUK : ANA),BorderLayout.WEST);
-            }
+            JPanel kart = listeSatiri(kutu);
             JTextArea mesaj = new JTextArea((bildirim.okunduMu() ? "" : "●  ") + bildirim.getMesaj());
             mesaj.setEditable(false);
             mesaj.setOpaque(false);
@@ -114,13 +106,14 @@ final class HesapSayfalari extends Sayfa {
             mesaj.setFont(ArayuzStili.yazi(14,bildirim.okunduMu() ? Font.PLAIN : Font.BOLD));
             mesaj.setForeground(bildirim.oncekiTeslimat() != null && !bildirim.okunduMu()
                 ? ArayuzStili.YESIL : LACIVERT);
-            int metinEni = bildirim.oncekiTeslimat() == null ? 470 : 400;
+            int metinEni = 540;
             mesaj.setSize(metinEni,Short.MAX_VALUE);
-            mesaj.setPreferredSize(new Dimension(metinEni,Math.max(40,mesaj.getPreferredSize().height)));
-            kart.add(mesaj,BorderLayout.CENTER);
+            var bilgi = yatay(5);
+            bilgi.add(mesaj);
+            bilgi.add(yazi(bildirim.getZaman(),12,Font.PLAIN,SOLUK),BorderLayout.SOUTH);
+            kart.add(bilgi);
             JPanel sag = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
             sag.setOpaque(false);
-            sag.add(yazi(bildirim.getZaman(), 11, Font.PLAIN, SOLUK));
             String no = sistem.bildirimTakipNo(aktifHesap,bildirim);
             if (no != null) {
                 JButton takip = dugme("Takip",false);
@@ -136,9 +129,6 @@ final class HesapSayfalari extends Sayfa {
                 sag.add(oku);
             }
             kart.add(sag, BorderLayout.EAST);
-
-            liste.add(kart);
-            liste.add(Box.createVerticalStrut(8));
         }
         sayfa.add(kaydir(liste), BorderLayout.CENTER);
         return sayfa;
@@ -152,7 +142,9 @@ final class HesapSayfalari extends Sayfa {
         bakiye.setLayout(new BorderLayout(10,10));
         bakiye.add(yazi("KULLANILABİLİR BAKİYE",12,Font.BOLD,ArayuzStili.MENU),BorderLayout.NORTH);
         bakiye.add(yazi(para(aktifHesap.getBakiye()),30,Font.BOLD,Color.WHITE),BorderLayout.CENTER);
-        bakiye.add(git("Mağazaya git","magaza",true),BorderLayout.EAST);
+        var magaza = new ModernDugme("Mağazaya git", java.awt.Color.WHITE,LACIVERT);
+        magaza.addActionListener(e -> sayfaAc("magaza"));
+        bakiye.add(magaza,BorderLayout.EAST);
         liste.add(bakiye);
         liste.add(Box.createVerticalStrut(20));
         liste.add(yazi("Hareketler", 18, Font.BOLD, LACIVERT));
@@ -204,8 +196,7 @@ final class HesapSayfalari extends Sayfa {
                     h.adresSil(adres);
                 }
             }),islem("Sil","profil",() -> {
-                if (JOptionPane.showConfirmDialog(pencere,"Adres silinsin mi?","Adreslerim",JOptionPane.YES_NO_OPTION)
-                        == JOptionPane.YES_OPTION) {
+                if (Pencere.onay(pencere,adres+"\n\nBu adres, kayıtlı teslimat adreslerinizden silinecek.","Adres silinsin mi?","Adresi sil")) {
                     h.adresSil(adres);
                     pencere.adresGuncelle(adres, "");
                 }
@@ -233,7 +224,7 @@ final class HesapSayfalari extends Sayfa {
             siparisler.setPreferredSize(new Dimension(300,32));
             form.ekle("İlgili sipariş",siparisler);
             var mesaj = form.metin("Mesajınız","");
-            if (form.onay(pencere,"Yeni talep")) y.talepAc(aktifHesap,
+            if (form.onay(pencere,"Yeni talep","Talebi gönder")) y.talepAc(aktifHesap,
                 siparisler.getSelectedItem() instanceof Siparis s ? s : null,mesaj.getText());
         }));
         var talepler = y.talepler(aktifHesap);
@@ -241,7 +232,7 @@ final class HesapSayfalari extends Sayfa {
         for (DestekTalebi t : talepler) {
             if (musteri || !t.acikMi()) simgeliSatir(liste,"destek",t.acikMi() ? "Yanıt bekleniyor" : "Yanıtlandı",t.toString());
             else simgeliSatir(liste,"destek","Yeni talep",t.toString(),islem("Yanıtla","destek",() -> {
-                String mesaj = JOptionPane.showInputDialog(pencere,"Müşteriye yanıtınız");
+                String mesaj = Pencere.sor(pencere,"Müşteriye yanıtınız","Destek talebi","","Yanıtı gönder");
                 if (mesaj != null) sistem.yanitla(aktifHesap,t,mesaj);
             }));
         }

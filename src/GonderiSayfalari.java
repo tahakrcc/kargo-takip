@@ -17,9 +17,11 @@ final class GonderiSayfalari extends Sayfa {
     }
 
     JPanel envanterSayfasi() {
-        JPanel sayfa = sayfaIskeleti("Envanterim", "Teslim edilen ürünleri başka bir müşteriye gönderin.");
+        JPanel sayfa = sayfaIskeleti("Envanterim", "Ürün gönderin veya teslimden itibaren 14 gün içinde iade isteyin.");
         JPanel liste = dikeyAlan();
         Map<Urun, Integer> urunler = aktifHesap.getEnvanterUrunleri();
+        var iadeler = sistem.getSiparisler(aktifHesap).reversed().stream()
+            .flatMap(s -> IadeSecimi.liste(sistem,s).stream()).filter(o -> o.kalemler().size()==1).toList();
         if (urunler.isEmpty()) liste.add(bosDurum("envanter","Envanteriniz boş","Teslim aldığınız ürünler burada görünecek.",git("Siparişlerim","siparisler",true)));
         for (Map.Entry<Urun, Integer> kayit : urunler.entrySet()) {
             JPanel satir = kart();
@@ -29,7 +31,10 @@ final class GonderiSayfalari extends Sayfa {
                 + urun.getAgirlikKg() + " kg/adet", 15, Font.BOLD, LACIVERT), BorderLayout.CENTER);
             JButton gonder = dugme("Kargo gönder", true);
             gonder.addActionListener(olay -> gonderiFormu(urun));
-            satir.add(gonder, BorderLayout.EAST);
+            var uygun = iadeler.stream().filter(o -> o.kalemler().getFirst().getUrun()==urun).toList();
+            var iade = dugme("İade iste",false);
+            iade.addActionListener(e -> pencere.iadeFormu(uygun));
+            satir.add(uygun.isEmpty() ? gonder : islemler(iade,gonder), BorderLayout.EAST);
             satir.setMaximumSize(new Dimension(1500, 86));
             liste.add(satir);
             liste.add(Box.createVerticalStrut(10));
@@ -41,7 +46,7 @@ final class GonderiSayfalari extends Sayfa {
     private void gonderiFormu(Urun urun) {
         int sinir = aktifHesap.gonderilebilirAdet(urun);
         if (sinir == 0) {
-            JOptionPane.showMessageDialog(pencere,"Ürün paket sınırını aşıyor.");
+            Pencere.uyari(pencere,"Ürün paket sınırını aşıyor.");
             return;
         }
         IslemFormu form = new IslemFormu();
@@ -49,25 +54,23 @@ final class GonderiSayfalari extends Sayfa {
         JTextField ad = form.metin("Alıcının kullanıcı adı","");
         JComboBox<String> odeme = new JComboBox<>(new String[]{"Ben ödeyeceğim","Alıcı ödeyecek"});
         form.ekle("Kargo ücreti",odeme);
-        while (form.onay(pencere,urun.getAd() + "  ·  Adresi alıcı seçecek")) {
+        while (form.onay(pencere,urun.getAd() + "  ·  Adresi alıcı seçecek","Alıcıyı kontrol et")) {
             try {
                 Hesap alici = hesapServisi.musteriBul(ad.getText());
                 if (alici == aktifHesap) throw new IllegalArgumentException("Kendinize kargo gönderemezsiniz.");
-                if (JOptionPane.showConfirmDialog(pencere, alici.iletisimOzeti(), "Alıcı doğru mu?",
-                        JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) continue;
+                if (!Pencere.onay(pencere,alici.iletisimOzeti(),"Alıcı doğru mu?","Alıcıyı doğrula")) continue;
                 int miktar = (int) adet.getValue();
                 boolean ben = odeme.getSelectedIndex() == 0;
                 OdemeTipi tip = ben ? OdemeTipi.GONDERICI : OdemeTipi.ALICI;
                 double kg = urun.getAgirlikKg() * miktar;
                 Kutu kutu = urun.getKutu().cogalt(miktar);
-                Paket paket = new PaketSecimi(sistem,kg,0,kutu,ben ? aktifHesap : null).sec(pencere);
+                Paket paket = new PaketSecimi(sistem.fiyatlandirma(),kg,0,kutu,ben ? aktifHesap : null).sec(pencere);
                 if (paket == null) continue;
                 int ucret = sistem.tarife().hesapla(kg,paket);
                 String ozet = urun.getAd() + " × " + miktar + " → " + alici.iletisimOzeti()
                     + "\nAdresi alıcı onaylayacak.\n" + paket + "\nKargo ücreti  " + ucret + " TL  ·  " + tip.getBaslik()
                     + (ben ? "\n" + aktifHesap.bakiyeOzeti(ucret) : "");
-                if (JOptionPane.showConfirmDialog(pencere,ozet,"Gönderiyi onayla",
-                        JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
+                if (!Pencere.onay(pencere,ozet,"Gönderiyi onayla","Gönderiyi onayla")) return;
                 sistem.gonderiTalebiOlustur(aktifHesap,alici,urun,miktar,"",tip,paket);
                 sayfaAc("gonderiler");
                 return;
@@ -107,8 +110,7 @@ final class GonderiSayfalari extends Sayfa {
                 JButton reddet = dugme("Reddet", false);
                 reddet.addActionListener(olay -> {
                     try {
-                        if (JOptionPane.showConfirmDialog(pencere,talep.getNumara() + " numaralı gönderiyi reddetmek istiyor musunuz?",
-                                "Gönderi reddi",JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+                        if (!Pencere.onay(pencere,talep.getNumara() + " numaralı gönderiyi reddetmek istiyor musunuz?","Gönderi reddi","Gönderiyi reddet")) return;
                         sistem.aliciReddet(aktifHesap, talep.getNumara());
                         sayfaAc("gonderiler");
                     } catch (IllegalArgumentException | IllegalStateException hata) { hataGoster(hata); }
@@ -119,12 +121,11 @@ final class GonderiSayfalari extends Sayfa {
                         String yer = AdresFormu.sec(pencere,aktifHesap,aktifHesap.varsayilanAdres());
                         if (yer == null) return;
                         if (talep.getOdemeTipi() == OdemeTipi.ALICI && talep.getUcret() > aktifHesap.getBakiye()) {
-                            JOptionPane.showMessageDialog(pencere,talep.onayOzeti(yer),"Yetersiz bakiye",JOptionPane.WARNING_MESSAGE);
+                            Pencere.bilgi(pencere,talep.onayOzeti(yer),"Yetersiz bakiye",JOptionPane.WARNING_MESSAGE);
                             return;
                         }
                         String soru = talep.getOdemeTipi() == OdemeTipi.ALICI ? "Onaylayıp ödemek istiyor musunuz?" : "Gönderiyi onaylıyor musunuz?";
-                        if (JOptionPane.showConfirmDialog(pencere,talep.onayOzeti(yer),soru,JOptionPane.YES_NO_OPTION)
-                                != JOptionPane.YES_OPTION) return;
+                        if (!Pencere.onay(pencere,talep.onayOzeti(yer),soru,talep.getOdemeTipi() == OdemeTipi.ALICI ? "Onayla ve öde" : "Gönderiyi onayla")) return;
                         sistem.aliciOnayla(aktifHesap,talep.getNumara(),yer);
                         sayfaAc("gonderiler");
                     } catch (IllegalArgumentException | IllegalStateException hata) { hataGoster(hata); }

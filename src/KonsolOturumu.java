@@ -17,6 +17,7 @@ final class KonsolOturumu {
         this.veriDeposu = depo;
     }
 
+    KargoIslemleri kargolar() { return sistem; }
     KargoSistemi sistem() { return sistem; }
     HesapServisi hesaplar() { return hesapServisi; }
     Hesap hesap() { return aktifHesap; }
@@ -42,6 +43,27 @@ final class KonsolOturumu {
     void yedegiAc(UygulamaVerisi veri) {
         sistem = veri.getKargoSistemi();
         hesapServisi = veri.getHesapServisi();
+    }
+
+    boolean yenile() {
+        if (veriDeposu == null || veriDeposu.bulut == null) return true;
+        try {
+            var veri = veriDeposu.bulut.guncelle();
+            if (veri == null) return true;
+            yedegiAc(veri);
+            if (aktifHesap == null) return true;
+            Hesap simdi = hesapServisi.guncelHesap(aktifHesap);
+            if (simdi == null) {
+                cikisYap();
+                TerminalGorunumu.uyari("Hesap bilgileri değişti. Tekrar giriş yapın.");
+                return false;
+            }
+            girisYap(simdi);
+            return true;
+        } catch (IOException e) {
+            TerminalGorunumu.uyari("Bulut yenilenemedi. " + e.getMessage());
+            return false;
+        }
     }
 
     void kaydet() {
@@ -92,7 +114,7 @@ final class KonsolOturumu {
     }
 
     Kargo kargoSec(java.util.function.Predicate<Kargo> filtre) {
-        return kayitSec(sistem.kargolariGetir(aktifHesap).stream().filter(filtre).toList(),
+        return kayitSec(kargolar().kargolariGetir(aktifHesap).stream().filter(filtre).toList(),
             Kargo::getTakipNumarasi,k -> musteriMi() ? k.getIcerik() : k.getIcerik() + "  ·  " + k.getGorunenDurum());
     }
 
@@ -159,7 +181,7 @@ final class KonsolOturumu {
                 if (mahalle.equals("0")) return null;
                 String sokak = sor("  Sokak veya cadde  ›  ");
                 if (sokak.equals("0")) return null;
-                String bina = sor("  Bina numarası  ›  ");
+                String bina = sor("  Bina adı veya no  ›  ");
                 if (bina.equals("0")) return null;
                 String daire = sor("  Daire (varsa)  ›  ");
                 if (daire.equals("0")) return null;

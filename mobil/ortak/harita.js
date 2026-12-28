@@ -9,6 +9,7 @@ class Harita {
     this.noktalar = noktalar;
     this.sigdir();
     alan.querySelectorAll('.kontrol button').forEach((b,i) => b.onclick = () => {
+      this.elle=true;
       if (i === 2) this.sigdir();
       else this.z = Math.min(18, Math.max(4, this.z + (i === 0 ? 1 : -1)));
       this.ciz();
@@ -20,6 +21,7 @@ class Harita {
     };
     alan.onpointermove = e => {
       if (!this.bas) return;
+      this.elle=true;
       this.x = this.bas[2] + (this.bas[0]-e.clientX)/this.olcek;
       this.y = this.bas[3] + (this.bas[1]-e.clientY)/this.olcek;
       this.ciz();
@@ -35,6 +37,13 @@ class Harita {
     while (this.z>4 && ((sag-sol)*256*2**this.z>this.alan.clientWidth-110 || (alt-ust)*256*2**this.z>166)) this.z--;
   }
   guncelle(k, duraklar) {
+    if(this.k && k.hareket){
+      const dx=k.konum[0]-this.k.konum[0],dy=k.konum[1]-this.k.konum[1];
+      if(dx||dy)this.aci=Math.atan2(dy,dx);
+    }
+    if(!this.elle && !duraklar.length && k.hedef && k.onceki===0 && k.dakika!=null && k.dakika<=3){
+      this.x=k.konum[0];this.y=k.konum[1];this.z=16;
+    }
     this.k = k;
     this.duraklar = duraklar;
     this.ciz();
@@ -83,5 +92,6 @@ class Harita {
       for(const d of this.duraklar) pin(d.hedef,d.sira||'!','',()=>detayAc(d.no));
     } else if(k.hedef) pin(k.hedef,simge('ev'),'');
     pin(k.konum,simge(k.hareket?'arac':'kutu'),'arac');
+    if(this.aci)pinler.lastChild.querySelector('svg').style.transform='rotate('+this.aci+'rad)';
   }
 }

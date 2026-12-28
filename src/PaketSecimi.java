@@ -15,19 +15,19 @@ final class PaketSecimi {
     private final Hesap odeyen;
     private final JLabel ozet = new JLabel();
     private final JLabel tutar = new JLabel();
-    private final KargoSistemi sistem;
+    private final Fiyatlandirma ucretler;
     private final double kg;
     private final int urunler;
 
-    PaketSecimi(KargoSistemi sistem, double kg, int urunler) {
-        this(sistem, kg, urunler, null, null);
+    PaketSecimi(Fiyatlandirma ucretler, double kg, int urunler) {
+        this(ucretler, kg, urunler, null, null);
     }
 
-    PaketSecimi(KargoSistemi sistem, double kg, int urunler, Kutu kutu, Hesap odeyen) {
+    PaketSecimi(Fiyatlandirma ucretler, double kg, int urunler, Kutu kutu, Hesap odeyen) {
         fiyatlar.setBorder(BorderFactory.createEmptyBorder(2,2,12,2));
         this.odeyen = odeyen;
         this.kutu = kutu;
-        this.sistem = sistem;
+        this.ucretler = ucretler;
         this.kg = kg;
         this.urunler = urunler;
         for (KargoTuru tur : turler) {
@@ -44,18 +44,18 @@ final class PaketSecimi {
             en = form.sayi("En (cm) · isteğe bağlı", 0, 0, 500);
             boy = form.sayi("Boy (cm)", 0, 0, 500);
             yukseklik = form.sayi("Yükseklik (cm)", 0, 0, 500);
-            hassas.setText("+" + sistem.tarife().hassas() + " TL");
+            hassas.setText("+" + ucretler.tarife().hassas() + " TL");
             form.ekle("Kırılabilir", hassas);
             for (JSpinner alan : new JSpinner[]{en,boy,yukseklik}) alan.addChangeListener(e -> yenile());
             hassas.addActionListener(e -> yenile());
         } else {
             form.ekle("Tahmini kutu ölçüsü", new JLabel(kutu.toString()));
-            String koruma = kutu.hassas() ? "Kırılabilir  ·  +" + sistem.tarife().hassas() + " TL" : "Standart";
+            String koruma = kutu.hassas() ? "Kırılabilir  ·  +" + ucretler.tarife().hassas() + " TL" : "Standart";
             form.ekle("Paketleme", new JLabel(koruma));
         }
         kupon.addItem("Kupon kullanma");
         if (urunler > 0) {
-            sistem.yonetim().uygunKuponlar(odeyen).forEach((kod, yuzde) -> kupon.addItem(kod + "  ·  %" + yuzde));
+            ucretler.uygunKuponlar(odeyen).forEach((kod, yuzde) -> kupon.addItem(kod + "  ·  %" + yuzde));
             if (kupon.getItemCount() > 1) form.ekle("İndirim kuponu", kupon);
             else form.ekle("İndirim kuponu", new JLabel("Uygun kupon yok"));
         }
@@ -82,18 +82,18 @@ final class PaketSecimi {
             for (int i=0; i<turler.size(); i++) {
                 KargoTuru hizmet = turler.get(i);
                 ModernDugme fiyat = (ModernDugme) fiyatlar.getComponent(i);
-                int tl = sistem.tarife().hesapla(kg,paket.turDegistir(hizmet));
+                int tl = ucretler.tarife().hesapla(kg,paket.turDegistir(hizmet));
                 boolean aktif = hizmet == secim;
-                fiyat.renkleriAyarla(aktif ? ArayuzStili.ANA : ArayuzStili.ACIK, aktif ? Color.WHITE : ArayuzStili.KOYU);
+                fiyat.renkleriAyarla(aktif ? ArayuzStili.ANA : Color.WHITE, aktif ? Color.WHITE : ArayuzStili.KOYU);
                 fiyat.setText("<html><center>" + hizmet + "<br>" + (aktif ? "✓  " : "") + tl + " TL</center></html>");
             }
-            int ucret = sistem.tarife().hesapla(kg, paket);
+            int ucret = ucretler.tarife().hesapla(kg, paket);
             ozet.setText(String.format("%.2f desi  ·  %d TL", paket.desi(), ucret));
-            int indirim = sistem.yonetim().indirim(odeyen, kod(), urunler);
+            int indirim = ucretler.indirim(odeyen, kod(), urunler);
             if (odeyen != null) {
                 int toplam = urunler + ucret - indirim;
                 bakiye.setText(odeyen.bakiyeOzeti(toplam));
-                bakiye.setForeground(toplam > odeyen.getBakiye() ? new java.awt.Color(0xb73545) : ArayuzStili.KOYU);
+                bakiye.setForeground(toplam > odeyen.getBakiye() ? (Tema.koyu ? new Color(0xffabb0) : ArayuzStili.UYARI) : (Tema.koyu ? Tema.METIN : ArayuzStili.KOYU));
             }
             tutar.setText((urunler + ucret - indirim) + " TL" + (indirim == 0 ? "" : "  (−" + indirim + " TL)"));
         } catch (IllegalArgumentException hata) {
@@ -105,17 +105,15 @@ final class PaketSecimi {
     }
 
     Paket sec(Component ust) {
-        while (JOptionPane.showConfirmDialog(ust, new Object[]{fiyatlar,form},
-                String.format("Teslimat seçenekleri  ·  %.2f kg",kg), JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
+        while (Pencere.onay(ust,new Object[]{fiyatlar,form},String.format("Teslimat seçenekleri  ·  %.2f kg",kg),"Seçimi onayla")) {
             try {
                 Paket secilen = paket();
                 secilen.zamanKontrol();
-                int toplam = urunler + sistem.tarife().hesapla(kg, secilen) - sistem.yonetim().indirim(odeyen,kod(),urunler);
+                int toplam = urunler + ucretler.tarife().hesapla(kg, secilen) - ucretler.indirim(odeyen,kod(),urunler);
                 if (odeyen != null && toplam > odeyen.getBakiye()) throw new IllegalArgumentException(odeyen.bakiyeOzeti(toplam));
                 return secilen;
             } catch (IllegalArgumentException hata) {
-                JOptionPane.showMessageDialog(ust, hata.getMessage());
+                Pencere.uyari(ust,hata.getMessage());
             }
         }
         return null;

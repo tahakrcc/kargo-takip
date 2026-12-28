@@ -4,17 +4,73 @@ Java 21 ile hazırlanan masaüstü ve konsol uygulamalarına Android ve iPhone i
 
 Bu proje Nesneye Yönelik Programlama Laboratuvarı için Taha Göktuğ Karaca ve Muhammed Faruk Çalışkan tarafından hazırlanmıştır. Ödevin istediği konsol tabanlı kargo takip ve yönetim sistemi ana uygulamadır. Swing arayüzü, mağaza ve harita gösterimi ek özelliklerdir.
 
+[Yönetici paneli](docs/ekranlar/panel-yonetici.png) · [Görevli paneli](docs/ekranlar/panel-gorevli.png) · [Kargo takibi](docs/ekranlar/panel-takip.png) · [Kurye rotası](docs/ekranlar/panel-kurye.png)
+
+## MongoDB Atlas ve Mac sunucusu
+
+Bu Mac'te [Kargo.command](Kargo.command) Java sunucusunu, telefon bağlantısını ve masaüstünü açar. **Telefon bağla** ekranında telefon kameranız veya TK Kargo uygulaması için QR kodunu seçin. [Sunucuyu-Durdur.command](Sunucuyu-Durdur.command) hem API'yi hem internet bağlantısını kapatır. Yeni oturumda telefon adresi değişebilir. Mac uyurken veya kapalıyken hizmet verilemez.
+
+Bu Mac'te Terminal'den herhangi bir klasörde `tkpanel` ile Atlas'a bağlı masaüstünü açabilirsiniz. `tkadmin` aynı bulut kaydına bağlı ayrı bir giriş penceresi açar. Yönetici kullanıcı adı hazır gelir, parola gerekir. Müşteri ve yönetici aynı anda çalışabilir. `tkios` ve `tkandroid` aynı eşleştirme penceresini açar. Telefonun kendi kamerası için ilk sekmeyi, TK Kargo uygulamasındaki tarayıcı için ikinci sekmeyi kullanın. QR kodunu ve eşleştirme kodunu paylaşmayın.
+
+Sunumda **Yönetici · Bulut** panelinden **Otomatik ata** seçeneğini açın. Bu yönetici oturumu açıkken bekleyen ve yeni mağaza siparişleri otomatik onaylanır, varış deposuna ilerler ve Ece Kaya’ya atanır. Telefonda **Atanan** sekmesinden paketi açıp **Zimmete al** düğmesine dokunun. **Atamayı durdur** ile normal akışa dönebilirsiniz. Bu ayar oturum kapandığında sıfırlanır.
+
+[Kurulum ve sorun giderme](bulut/README.md) · [Bulut sınıfları, UML 22–24](UML.pdf#page=22)
+
 ## Android ve iPhone
 
-Masaüstünün giriş ekranından **Telefon bağla** seçeneğini açın. Aynı Wi-Fi ağında bilgisayar adresini ve eşleştirme kodunu mobil uygulamaya girin. Müşteri kargosunu, tahmini süreyi ve bildirimlerini görebilir. Kurye zimmet, sıralı rota, teslimat ve yeniden dağıtım işlemlerini yapabilir. [Kurulum ve sunum rehberi](mobil/README.md) bağlantı adımlarını ve örnek teslimatı açıklar.
+Masaüstünde **Telefon bağla** seçeneğini açın. Telefonda **QR kodu tara** ile eşleştirin veya bağlantı bilgilerini elle girin. Müşteri kargosunu, sırayı, süreyi ve bildirimleri görebilir. Kurye zimmet, sıralı rota, konum paylaşımı, teslimat ve yeniden dağıtım işlemlerini yapabilir. [Mobil rehber](mobil/README.md) aynı Wi-Fi ve özel ağ seçeneklerini anlatır.
+
+**QR ile teslimat** için müşteri kargo takibini açar. Kurye paket etiketini tarayarak kendi görevini bulur. Alıcı paketi alırken teslimat QR kodunu gösterir. Kurye bu ikinci kodu okutup teslimatı onaylar. [Örnek ekranlar ve sunum adımları](mobil/README.md#iki-qr-ile-teslimat) iki cihazda nasıl deneyeceğinizi gösterir.
+
+**Kayıt ve sunucu** için varsayılan seçenek yerel dosyadır. [PostgreSQL rehberi](docs/postgresql.md) mevcut kaydı taşıma ve bilgisayar kapalıyken bağımsız mobil servis çalıştırma adımlarını içerir.
 
 ## Masaüstü önizlemesi
 
+Logonun yanındaki tema düğmesinden **Açık**, [Koyu](docs/ekranlar/koyu.png) veya **Otomatik** seçin. Otomatik tema cihaz saatine göre 19.00 ile 07.00 arasında koyu görünür. Şehir manzarası ise simülasyon saatini ve **Canlı harita → Koşullar** menüsündeki hava durumunu izler.
+
+### Sunumda deneyin
+
+1. **Canlı harita** ekranında bir araç seçin. [Araç ayrıntıları](docs/ekranlar/arac-detay.png), son dört hareket ve geciken gönderi sayısı görünür. Araç hareket ettikçe yönü değişir ve arkasındaki iz silinir. **Tam ekran** ile haritayı büyütün, **Esc** ile geri dönün.
+2. **Şube ve depo** ekranında [raf planından](docs/ekranlar/depo.png) dolu bir raf seçin. Fare veya yön tuşlarıyla gezinin. **Kargo takibi** seçilen raftaki gönderiyi açar.
+3. **Kargo takibi** ekranında alıcı kurye bilgisini, sırayı ve tahmini varışı görür. Araç yaklaşırken harita yakınlaşır. [3B paketi](docs/ekranlar/panel-takip.png) sürükleyerek döndürün veya **Etiketi aç** ile düz QR kodunu gösterin. Paket etiketi yalnızca gönderiyi bulur. Kurye teslimatı doğruladığında [kutu açılır](docs/ekranlar/paket-acildi.png). Kapakların altında bantlı bir iç paket görünür.
+4. [Raporlar](docs/ekranlar/raporlar.png) ekranında günlük, haftalık veya aylık ciroyu önceki dönemle karşılaştırın. Yoğunluk haritası Malatya'daki açık gönderileri gösterir. Şube doluluğu kullanılan raf sayısına dayanır. Teslim başarısı, iptal dışındaki tüm kapanmış gönderiler içinde teslim edilenlerin oranıdır.
+
+Başlık çizimleri [gorseller](gorseller) klasöründedir. Maven bu dosyaları uygulamaya ekler. Doğrudan `java -cp out Main --sunum` ile açarken komutu proje klasöründen çalıştırın.
+
 ![TK Kargo mağazası](docs/ekranlar/magaza.png)
 
-[Giriş](docs/ekranlar/giris.png) · [Sepet](docs/ekranlar/sepet.png) · [Teslimat seçenekleri](docs/ekranlar/teslimat.png) · [Kargo takibi](docs/ekranlar/takip.png) · [Görevli paneli](docs/ekranlar/gorevli.png) · [İşletme](docs/ekranlar/isletme.png) · [Raporlar](docs/ekranlar/raporlar.png)
+[Giriş](docs/ekranlar/giris.png) · [Sepet](docs/ekranlar/sepet.png) · [Teslimat seçenekleri](docs/ekranlar/teslimat.png) · [Takip listesi](docs/ekranlar/takip-listesi.png) · [Kargo takibi](docs/ekranlar/panel-takip.png) · [Kullanıcılar](docs/ekranlar/kullanicilar.png) · [İşletme](docs/ekranlar/isletme.png) · [Raporlar](docs/ekranlar/raporlar.png)
 
 [Şube ve depo ekranı](docs/ekranlar/depo.png) · [Kurye paneli](docs/ekranlar/kurye.png)
+
+## Yeni akışları sınıfta gösterme
+
+1. **Yönetici → 3D Operasyon → Sunumu başlat** ile ayrı bir örnek mağazada sipariş verilir. Paket depoya kabul edilir, aktarmaya çıkar, gerçek yol haritasında ilerler, kuryeye zimmetlenir ve teslim edilir. Hız seçimi, duraklatma, önceki ve sonraki aşama düğmeleri var. Geri sarma örnek veriyi yeniden kurar. Gerçek siparişler, stok ve uygulama saati değişmez.
+2. **Telefondan QR bekle** seçilirse örnek teslimat durur. Bağlı telefonda kurye uygulamasından **Hesabım → Sunuma katıl → Örnek QR tara** ile ekrandaki kodu okutun. Mobil müşteri de sunuma katılarak uygulama içi uyarıyı görebilir. Ağ gecikmesinde tarama için QR ekranında bekleyin. Kamera kullanılmayacaksa kutunun işaretini kaldırın. Otomatik mod örnek QR değerini Java içinde doğrular.
+3. **Canlı harita → Örnek akış → Kriz başlat** ile arıza, yol kapanması, kaza, dolu depo, vardiya sonu veya yanlış yükleme seçin. Etkilenen örnek gönderilerin tahmini varışı beklemeye alınır. Yönetici önerilen müsait araca veya şubeye devredebilir, bekletebilir veya olayı sonlandırabilir. Bu bölüm geçici simülasyon oturumudur. Tek seferde bir kriz yönetilir.
+4. **Canlı harita → Sahadaki ekip → Rotayı karşılaştır** iki haritada eski sırayı ve aktif planı gösterir. [RotaPlani](src/RotaPlani.java) ilk durağı ve öncelik gruplarını korur, aynı şubedeki durakların bir bölümünü ters çevirmeyi dener. Yalnız mesafe kısalırsa değişiklik uygulanır. Yol çizimleri mevcut harita servisinden gelir. Karşılaştırma kuş uçuşu km, 20 km/sa ve durak başına 3 dakika ile hesaplanır. Yakıt için önce araç sayacı, yoksa 8 L/100 km kullanılır. Bu değerler canlı varış saati yerine geçmez.
+5. **Görevlerim → 3D yük** veya **Canlı harita → 3D araç yükü** ile aracı sürükleyin ya da kutuya tıklayın. [YukPlani](src/YukPlani.java) durakları kapıdan içeri ikişerli raflara ayırır. Hassas paket üstte, ağır paket altta yer alır. Yerleşim şematiktir. Doluluk, kilogram ve desi kullanım oranlarının büyüğüdür. Kurye telefonunda paketin ayrıntısını açınca bölme masaüstünde de vurgulanır.
+6. **Şube ve depo** sayfasında varış şubesini seçin. Alıcı, uygun gönderisine şube dolabı ayırabilir. Önceden seçilen paket varışta yerleşir. Dağıtımda seçilirse kurye paket etiketini tarar ve yerleştirmeyi onaylar. Şubede 4 küçük, 4 orta ve 4 büyük göz vardır. Küçük ve orta göz sınırları 3 ve 10 desidir. Dolapta bekleyen paketi alıcı dört haneli kodla alır. Tahsilatlı ve iade paketleri bu akışa alınmaz.
+7. **3D Operasyon → Raf ısısı** ile görünür rafta sütun başına doluluk izlenir. Pakete tıklayınca raf kodu ve içerik açılır. Shift ile sürükleyerek kamerayı kaydırın, normal sürükleyerek döndürün ve tekerlekle yakınlaştırın.
+8. **Raporlar** bölümündeki [KararDestegi](src/KararDestegi.java) açık adres teslimlerine son yedi gündeki ortalama yeni kayıtları ekler. Kurye başına 25 paket ve litre başına 2,65 kg CO₂ sunum varsayımlarıdır. Risk listesinde bekleyen veya tahmini varışı hedefi aşan paketler yer alır. Varış tahmini henüz yoksa bir saatlik eşik kullanılır. Yedi günlük kargo grafiği kabul tarihindeki ücretten kayıtlı gider ve tazminatları düşer.
+
+## 3D Operasyon Merkezi
+
+Yönetici hesabıyla **3D Operasyon → Örnek tur** seçin. [20 saniyelik videoda](docs/ekranlar/3d-tur.mp4) tur 2× hızda oynatılıyor. Bant, barkod tarayıcı, ayırma kolu ve forklift aynı paketi sırayla taşır. Kamyon depodan çıkınca rota açılır. Varış şubesinden sonra kurye paketi alıcıya götürür ve [kutu açılır](docs/ekranlar/operasyon-teslim.png).
+
+![Depodaki ayrıştırma kolu ve seçilen paket](docs/ekranlar/operasyon-3d.png)
+
+| Görünüm | Nasıl kullanılır? |
+|---|---|
+| Canlı | Seçilen kargonun son hareketini gösterir. Sunum modunda **TK-1002 → Ayrı aç** seçin. Ana pencerede Merkez şubesinde TK-1002 için **Sevk et** düğmesine basın. İkinci pencerede kamyon yüklenir ve çıkıştan sonra canlı harita görünür. |
+| Yolculuk | Kayıtlı hareketleri baştan oynatır ve son kayıtta durur. Şubeden teslim, başarısız deneme, tekrar dağıtım ve iade de kayıtlara göre görünür. |
+| Örnek tur | Teslim edilmemiş bir gönderide bile 10 adımın tamamını gösterir. Tur 1× hızda 39 saniye, 16× hızda yaklaşık 2,4 saniye sürer. |
+
+**Önceki**, **Sonraki** veya ilerleme çubuğuyla istediğiniz aşamaya geçin. Fareyle sürükleyerek kamerayı döndürün, tekerlekle yakınlaşın. **Paketi izle** kamerayı gönderiye yöneltir. **Genel** ile depoya dönün. [Gece görünümü](docs/ekranlar/operasyon-gece.png) için **Gece** düğmesini kullanın. Paketlere tıklayarak gönderi bilgilerini açabilirsiniz.
+
+Hız ayarı yalnızca animasyonu etkiler. Raf sayacı güncel şube stokunu gösterir. Sahne, seçilen paketin bulunduğu 24 gözlük raf grubunu açar. Depodaki hareketler ve QR kontrolü temsili çizimlerdir. Teslimatı kurye panelinde doğrulayın. Geçmiş ve örnek turdaki rota, şubeler arasındaki yol verisinden çizilir. İlk yüklemede harita için internet gerekebilir.
+
+Sunumda [UML'nin 19–21. sayfaları](UML.pdf#page=19) üzerinden kodu anlatabilirsiniz. `PaketYolculugu` aşamaları sıralar, `Operasyon3D` oynatmayı yönetir, `DepoSahnesi` paket ve araçların konumunu hesaplar. Çizim için Java 21 ve Swing yeterlidir.
 
 ## Canlı operasyon haritası
 
@@ -31,7 +87,7 @@ java -cp out Main --sunum
 
 - Mavi araçlar transferi, yeşil araçlar dağıtımı gösterir. Turuncu simgeler bekleyen araçları veya kapalı ve dolu şubeleri belirtir. Şube yanındaki sayı stoktur. Şubeye tıklayınca ilgili hatlar ve raflar görünür. **Tüm hatlar** filtreyi kaldırır.
 - **Malatya** yerel dağıtımı, **Türkiye** şehirler arası hatları gösterir. Haritayı sürükleyin, fare tekerleği veya **+ / −** ile yakınlaşın. Araç simgesine, kurye adına ya da sağdaki transfer numarasına tıklayarak aracı takip edin. Sürüklemek veya haritanın boş bir yerine tıklamak takibi bırakır.
-- [OpenStreetMap](https://www.openstreetmap.org/copyright) üzerinde araçlar [OSRM](https://project-osrm.org/) sürüş rotalarını yol boyunca katettikleri mesafeye göre izler. Şubeler ve adresler örnek koordinatlar kullanır. Gerçek GPS bağlantısı yoktur. Müşteri takibi, girişsiz takip ve operasyon haritası aynı masaüstü oturumunda ortak bir saat ve yol kullanır. Son harita kapanınca hareket durur. Aynı oturumda harita tekrar açıldığında araç kaldığı yerden devam eder.
+- [OpenStreetMap](https://www.openstreetmap.org/copyright) üzerinde araçlar [OSRM](https://project-osrm.org/) sürüş rotalarını yol boyunca katettikleri mesafeye göre izler. Şubeler ve adresler örnek koordinatlar kullanır. Kurye aktif rotasında telefon konumunu paylaşırsa müşteri, kurye ve operasyon haritası aynı GPS ölçümünü kullanır. Güncel ölçüm yoksa simülasyon gösterilir. Harita ve mobil bağlantı kapalıyken simülasyon bekler.
 - **Müşteri görünümü** için yönetici haritasında hareket eden bir araç seçin ve **Müşteri görünümü** düğmesine basın. Müşteri panelinde **Kargo takibi** üzerinden takip numarasını ve altı haneli doğrulama kodunu girin. **Rota** tüm etabı gösterir. **Aracı izle** hareket eden aracı ortalar. Aynı kuryenin başka paketleri varsa sıradaki müşteri yalnızca aracı görür. Önceki durakların adresleri ve diğer gönderilerin numaraları listelenmez.
 - **Canlı teslimat sırası** adrese dağıtım başladığında müşteri ve girişsiz takip ekranlarında görünür. Kart saniyede bir güncellenir. Aynı kuryenin müşteriden önce tamamlaması gereken teslimatları sayar. [Önünüzdeki teslimatlar](docs/ekranlar/teslimat-sirasi.png) bitince [Sıradaki sizsiniz](docs/ekranlar/kurye-varis.png) görünür. Başarısız teslimatlar yeniden dağıtıma çıkana kadar sıraya girmez.
 - **Kurye yaklaşınca** alıcıya [önünde üç teslimat kaldığında](docs/ekranlar/uc-teslimat.png) ve [sıra kendisine geldiğinde](docs/ekranlar/kurye-bildirimi.png) uygulama içi bildirim gider. Her uyarı aynı teslimat denemesinde bir kez gönderilir. Bekleyen duraklar varsa uyarı ertelenir. Müşteri masaüstündeki uyarıya tıklayarak **Bildirimler** sayfasını açabilir.
@@ -59,7 +115,7 @@ Kayıt tamamlandıktan sonra ayrı bir Java süreci, masaüstü veya konsol kapa
 
 ## Operasyon menüsü
 
-Masaüstünde **Operasyon** sayfasını açın. Konsolda müşteriler **14**, kuryeler **5**, görevliler ve yönetici **4** ile ulaşır. Yönetici ve görevli için **Şube ve depo**, kurye için **Görevlerim** temel kabul ve teslim yeri olmaya devam eder.
+Masaüstünde müşteri hesabıyla **Kargo işlemleri**, diğer rollerle **Operasyon** sayfasını açın. Konsolda müşteriler **14**, kuryeler **5**, görevliler ve yönetici **4** ile ulaşır. Yönetici ve görevli için **Şube ve depo**, kurye için **Görevlerim** temel kabul ve teslim yeri olmaya devam eder.
 
 | İş | Uygulama |
 |---|---|
@@ -117,7 +173,7 @@ Haritada bir numaraya veya **Teslim sırası** listesindeki pakete tıklayın. S
 - Adres defteri, favoriler, profil düzenleme, tekrar sipariş, müşteri desteği ve işlem günlüğü.
 - Dönemsel ciro, en çok satılan ürünler, kurye performansı ve QR kodlu gönderi etiketi.
 
-Kaynak kod `src/`, testler `test/`, UML diyagramları `UML.md`, `UML.svg` ve `UML.png` içindedir. Ödevin bilgilendirme ve grup formları kök dizindedir.
+Kaynak kod `src/`, testler `test/`, UML diyagramları [PDF](UML.pdf), [Mermaid](UML.md), [SVG](UML.svg) ve [PNG](UML.png) biçimlerinde sunuluyor. Ödevin bilgilendirme ve grup formları kök dizindedir.
 
 ## Sunumda kodu nasıl anlatırız?
 
@@ -126,15 +182,16 @@ Kaynak kod `src/`, testler `test/`, UML diyagramları `UML.md`, `UML.svg` ve `UM
 | Adım | Kodda açılacak yer | Anlatılacak nokta |
 |---|---|---|
 | 1. Kurye giriş yapar | [KonsolUygulamasi](src/KonsolUygulamasi.java) → `kuryeMenusu` | Giriş yapan kişinin rolü hangi menünün açılacağını belirler. [KonsolOturumu](src/KonsolOturumu.java) giriş yapan hesabı tutar. |
-| 2. Kurye paketi alır | [KargoSistemi](src/KargoSistemi.java) → `zimmetAl` | Sistem barkodu kuryenin görev listesinde arar. [Kargo](src/Kargo.java) içindeki `zimmetAl` paketin durumunu `VARIS_SUBESINDE` değerinden `DAGITIMDA` değerine geçirir ve zimmeti kaydeder. |
-| 3. Kurye teslimatı dener | [KargoSistemi](src/KargoSistemi.java) → `kuryeTeslimEt` → `kargoIlerlet` | Sistem zimmeti kontrol eder. [Kargo](src/Kargo.java) içindeki `ilerlet`, kod ve teslim alan adı doğrulanmadan durumu değiştirmez. |
-| 4. Doğru kod girilir | [KargoDurumu](src/KargoDurumu.java) → `sonraki` | Durum `TESLIM_EDILDI` olur. Kargo hareketi kaydedilir. Sistem varsa siparişteki ürünleri müşterinin envanterine ekler. |
+| 2. Kurye paketi alır | [SahaIslemleri](src/SahaIslemleri.java) → `zimmetAl` | Sistem barkodu kuryenin görev listesinde arar. [Kargo](src/Kargo.java) içindeki `zimmetAl` paketin durumunu `VARIS_SUBESINDE` değerinden `DAGITIMDA` değerine geçirir ve zimmeti kaydeder. |
+| 3. Kurye teslimatı dener | [SahaIslemleri](src/SahaIslemleri.java) → `kuryeTeslimEt` → [TeslimatIslemleri](src/TeslimatIslemleri.java) → `kargoIlerlet` | Sistem zimmeti kontrol eder. [Kargo](src/Kargo.java) içindeki `ilerlet`, kod ve teslim alan adı doğrulanmadan durumu değiştirmez. |
+| 4. Doğru kod girilir | [KargoDurumu](src/KargoDurumu.java) → `sonraki` | Durum `TESLIM_EDILDI` olur. Kargo hareketi kaydedilir. [MagazaIslemleri](src/MagazaIslemleri.java) içindeki `teslimAlindi` sipariş ürünlerini müşterinin envanterine ekler. |
 | 5. Sıradaki müşteri bilgilendirilir | [BildirimMerkezi](src/BildirimMerkezi.java) → `yaklasmalariKontrolEt` | Kurye rotası yeniden kontrol edilir. `Kargo.yaklasmaBildirimi` önde üç teslimat kaldığında ve sıra müşteriye geldiğinde bildirim oluşturur. |
 
-**Masaüstünde aynı işlemi göstermek için** [SahaSayfalari](src/SahaSayfalari.java) içindeki `kuryeTeslimFormu` metodunu açın. Form da konsol da aynı `kuryeTeslimEt` metodunu çağırır. Normal kullanımda [VeriDeposu](src/VeriDeposu.java) verileri dosyaya kaydeder. Sunum modunda değişiklikler bellekte kalır.
+**Masaüstünde aynı işlemi göstermek için** [SahaSayfalari](src/SahaSayfalari.java) içindeki `kuryeTeslimFormu` metodunu açın. Form da konsol da aynı `kuryeTeslimEt` metodunu çağırır. [KargoSistemi](src/KargoSistemi.java) saha işlemlerini [SahaIslemleri](src/SahaIslemleri.java) sınıfına, sipariş ve iadeleri [MagazaIslemleri](src/MagazaIslemleri.java) sınıfına yönlendirir. [VeriDeposu](src/VeriDeposu.java) sonucu dosyaya veya PostgreSQL’e kaydeder. Sunum modunda değişiklikler bellekte kalır.
 
-**Nesneye yönelik programlama için üç örnek**
+**Nesneye yönelik programlama örnekleri**
 
+- **Soyutlama** — [KargoKaydi](src/KargoKaydi.java) kayıt açmayı, [Fiyatlandirma](src/Fiyatlandirma.java) tarife ve kupon işlemlerini tanımlar. [KargoIslemleri](src/KargoIslemleri.java) kayıt arayüzünü genişletir. Konsol ve masaüstü aynı `kayitAc` metoduyla kaydı oluşturup taraflara bildirim gönderir.
 - **Kapsülleme** — `Kargo.durum` özeldir. Kurye ekranı doğrudan bu alana değer yazamaz.
 - **Kalıtım** — `Alici`, `Gonderici` ve `Gorevli` ortak ad ve telefon bilgilerini [Kullanici](src/Kullanici.java) sınıfından alır.
 - **Çok biçimlilik** — [KargoTuru](src/KargoTuru.java) içindeki `varis` metodunu standart, ekspres ve aynı gün kargo sınıfları farklı şekilde uygular.
@@ -210,7 +267,11 @@ Müşteri takip doğrulama koduyla kargosunu açtıktan sonra, kargo dağıtım 
 
 Kargo fişi takip numarasını, gönderici ve alıcıyı, adresi, içeriği, ağırlığı, ücreti, ödeyen kişiyi, durumu, tahmini teslimi, teslim alanı ve hareketleri gösterir. Konsolda veya görsel takip ekranında `fisler/TK-....txt` dosyasına kaydedilebilir. Yanına aynı adla PNG etiketi yazılır. QR kod yerel takip bağlantısını, Code 39 barkodu takip numarasını taşır. Doğrulama ve teslimat kodları etikete eklenmez. Müşteri fişini görmek için kendi kargosunun takip doğrulama kodunu girmelidir.
 
-Teslim edilmiş mağaza siparişi için müşteri iade nedeni seçerek talep açabilir. Talep açıldığında ürünler geçici olarak envanterden ayrılır. Görevli reddederse ürünler geri gelir. Kabul ederse müşteri noktasından mağazaya dönen ayrı takip numaralı kargo oluşur. İade kargosu tamamlandığında siparişin ürün ve ilk kargo tutarı demo cüzdana geri yüklenir. Aynı sipariş için ikinci iade talebi açılamaz. Dönüş kargosunun ücretini mağaza karşılar; müşterinin cüzdanından yeni ücret alınmaz.
+**Evden iade** için teslimden itibaren 14 gün içinde masaüstünde **Envanterim → İade iste** veya telefonda **Kargolarım → İadelerim** ekranını açın. Siparişin tamamını ya da envanterde kalan ürünlerden birini ve adedini seçip nedenini girin. Ürünler talep sırasında ayrılır. Talep reddedilirse envantere döner.
+
+1. Yönetici **İade talepleri → Kabul et** ile evden alımı Ece Kaya’ya atar. Şubeye doğrudan getirilen paketler için konsolda **Şubede teslim al** seçeneği de vardır.
+2. Müşteri **İadelerim** ekranından iade QR kodunu açar. Ece **Görevler → Evden iade alımı** kartında kodu okutur ve teslim aldığını onaylar. Kod tek kullanımlıktır. Sistem ayrı takip numarası verir ve paketi Ece’nin zimmetine ekler.
+3. Ece mağazaya teslimi onayladığında stok ve cüzdan güncellenir. Tam iadede ödenen toplam, kısmi iadede indirim ve ilk kargo dahil ürünün payı geri yatırılır. Dönüş ücreti mağazaya aittir.
 
 Mağazada ürün adıyla arama yapılır, miktar seçilerek sepete eklenir. Sepet ürün tutarını, toplam ağırlığı, tek kargo ücretini ve genel toplamı gösterir. Sipariş onaylanınca tutar demo cüzdandan düşer. Yetersiz bakiye varsa sipariş oluşturulmaz. Görevli siparişi reddederse tutar iade edilir. Ürünler, kargo teslim edildiğinde müşterinin envanterine eklenir.
 
@@ -283,11 +344,11 @@ Hazır takip numaraları `TK-1001` ve `TK-1002`'dir. Örnek teslimat kodları s�
 ## Kapsam
 
 - Sipariş ve gönderiler yalnızca demo cüzdandaki sanal TL ile ödenir; gerçek ödeme veya banka bağlantısı yoktur.
-- Durumlar görevli ve kurye işlemleriyle değişir. Haritadaki araba bu durumları canlandırır; GPS verisi değildir.
+- Durumlar görevli ve kurye işlemleriyle değişir. Kurye konumunu paylaşmadığında araç hareketi simülasyondur.
 - Takip veya operasyon haritası açıldığında yalnızca görünür OpenStreetMap kareleri yüklenir. İnternet yoksa önbellekteki görüntüler ve mevcut yol verileri kullanılır.
-- Konsol ve masaüstü aynı proje dizinindeki `veri/ortak.dat` dosyasını kullanır. Aynı anda tek süreç yazabilir. Bir sürümü kapatıp diğerini açarak devam edin.
+- Bulut ayarı bulunmayan yerel kurulumlarda konsol ve masaüstü aynı proje dizinindeki `veri/ortak.dat` dosyasını kullanır. Aynı anda tek süreç yazabilir. Bir sürümü kapatıp diğerini açarak devam edin.
 - İlk açılışta önce `veri/kayit.dat`, o yoksa `veri/masaustu.dat` okunur. İki kayıt birleştirilmez. Eski dosyalara dokunulmaz. İkisi de yoksa örnek kayıtlar oluşturulur. Eski ürünler 50 adet başlangıç stoğundan mevcut siparişler düşülerek aktarılır.
-- Parolalar, adresler ve fişler yerel ödev verileridir. Gerçek hesap bilgileri kullanmayın. `veri/` ve `fisler/` klasörleri Git dışında tutulur.
+- Parolalar, adresler ve fişler ödev verileridir. Gerçek hesap bilgileri kullanmayın. `veri/` ve `fisler/` klasörleri Git dışında tutulur.
 - Harita görüntüsü için OpenStreetMap katkıcıları haritada belirtilir. Kullanım koşulları: https://operations.osmfoundation.org/policies/tiles/
 
-Temel kargo sınıflarının görsel diyagramı [UML.png](UML.png) dosyasındadır. Giriş, roller ve ücret hesaplama dahil güncel diyagram [UML.md](UML.md) dosyasındadır.
+[UML belgesinin](UML.pdf) ilk üç sayfasında arayüzler, roller ve kargo türleri yer alır. Konsol menülerini 4. sayfada, teslimat ve zimmeti 7–8. sayfalarda inceleyebilirsiniz.

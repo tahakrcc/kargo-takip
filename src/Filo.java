@@ -23,8 +23,15 @@ final class Filo implements java.io.Serializable {
         return k.getPaket().desi() > 0 ? k.getPaket().desi() : Math.max(1,k.getAgirlikKg());
     }
     private void sigar(Arac a,List<Kargo> liste) {
-        if (liste.stream().mapToDouble(Kargo::getAgirlikKg).sum() > a.kg()+1e-8 ||
-            liste.stream().mapToDouble(Filo::hacim).sum() > a.desi()+1e-8)
+        sigar(a,liste,0,0);
+    }
+    void alimKontrol(Kurye k, double kg, double desi) {
+        if (!uygun(k)) throw new IllegalStateException("Araç veya kurye müsait değil.");
+        sigar(arac(k),yuk(k),kg,desi);
+    }
+    private void sigar(Arac a,List<Kargo> liste, double kg, double desi) {
+        if (kg + liste.stream().mapToDouble(Kargo::getAgirlikKg).sum() > a.kg()+1e-8 ||
+            desi + liste.stream().mapToDouble(Filo::hacim).sum() > a.desi()+1e-8)
             throw new IllegalStateException("Araç ağırlık veya hacim sınırı aşılıyor.");
     }
     void ayarla(Hesap h,Kurye k,Arac yeni) {

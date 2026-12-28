@@ -20,6 +20,9 @@ final class CanliHarita extends JPanel {
     private final HaritaPaneli alan;
     private final CanliAkis akis;
     private final JButton oynat,ornek;
+    private final JLabel geciken=new Rozet("",new Color(0x9c351e),new Color(0xffe3d9),18);
+    private final JTextArea olaylar=new JTextArea(4,16);
+    private final JButton ekran=dugme("Tam ekran",false,this::ekranDegistir);
     private Sube secili;
     private List<Kargo> yolda=List.of();
     private final Map<Kurye,List<Kargo>> rotalar=new LinkedHashMap<>();
@@ -31,6 +34,7 @@ final class CanliHarita extends JPanel {
         this.h=h;hs=v.getHesapServisi();s=v.getKargoSistemi();sim=s.sim();
         akis=s.akis();
         alan=new HaritaPaneli(s,null,b->{secili=b;yenile();},this::yenile);
+        alan.aracSecildi(k->yenile());
         var kontrol=new JPanel(new BorderLayout());
         saat.setIcon(new Simge("saat",18));
         var sol=new JPanel(new FlowLayout(FlowLayout.LEFT,4,0));
@@ -56,11 +60,24 @@ final class CanliHarita extends JPanel {
         kart.setLayout(new BorderLayout());
         kart.setPreferredSize(new Dimension(242,0));
         kart.setBorder(BorderFactory.createEmptyBorder(13,14,18,11));
+        olaylar.setEditable(false);
+        olaylar.setFont(ArayuzStili.yazi(12,Font.PLAIN));
+        olaylar.setForeground(LACIVERT);
+        olaylar.setOpaque(false);
+        var akim=new JPanel(new BorderLayout(0,5));
+        akim.setOpaque(false);
+        akim.add(Sayfa.yazi("Son hareketler",15,Font.BOLD,LACIVERT),BorderLayout.NORTH);
+        akim.add(olaylar);
+        akim.setBorder(BorderFactory.createEmptyBorder(12,2,0,0));
+        kart.add(ekran,BorderLayout.NORTH);
         kart.add(liste);
+        kart.add(akim,BorderLayout.SOUTH);
+        registerKeyboardAction(e->{if(tamEkran()) ekranDegistir();},
+            KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE,0),WHEN_IN_FOCUSED_WINDOW);
         govde.add(kart,BorderLayout.EAST);add(govde);
         var alt=new JPanel(new BorderLayout(0,7));
-        var ozet=new JPanel(new GridLayout(1,4,10,0));
-        for (var etiket : List.of(depo,transfer,zimmet,tamam)) ozet.add(etiket);
+        var ozet=new JPanel(new GridLayout(1,5,8,0));
+        for (var etiket : List.of(depo,transfer,zimmet,tamam,geciken)) ozet.add(etiket);
         durum.setForeground(SOLUK);
         kosul.setForeground(LACIVERT);
         kosul.setFont(ArayuzStili.yazi(13,Font.BOLD));
@@ -69,16 +86,46 @@ final class CanliHarita extends JPanel {
         bilgi.add(kosul,BorderLayout.EAST);
         alt.add(ozet);alt.add(bilgi,BorderLayout.SOUTH);add(alt,BorderLayout.SOUTH);yenile();
     }
+    private boolean tamEkran(){
+        return getGraphicsConfiguration()!=null && getGraphicsConfiguration().getDevice().getFullScreenWindow()==SwingUtilities.getWindowAncestor(this);
+    }
+    private void ekranDegistir(){
+        var pencere=(JFrame)SwingUtilities.getWindowAncestor(this);
+        var cihaz=pencere.getGraphicsConfiguration().getDevice();
+        boolean ac=!tamEkran();
+        var sayfa=(JPanel)getParent();
+        var ust=((BorderLayout)sayfa.getLayout()).getLayoutComponent(BorderLayout.NORTH);
+        var menu=((BorderLayout)pencere.getContentPane().getLayout()).getLayoutComponent(BorderLayout.WEST);
+        ust.setVisible(!ac);
+        menu.setVisible(!ac);
+        ekran.setText(ac?"Tam ekrandan çık  ·  Esc":"Tam ekran");
+        cihaz.setFullScreenWindow(ac?pencere:null);
+        pencere.validate();
+    }
+
+    private void hareketler(){
+        record Olay(String no,KargoHareketi hareket) {}
+        var liste=new ArrayList<Olay>();
+        for(var k:s.kargolariGetir())
+            for(var hareket:k.getHareketler().reversed().stream().limit(4).toList())
+                liste.add(new Olay(k.getTakipNumarasi(),hareket));
+        liste.sort(Comparator.comparing((Olay o)->o.hareket.getZamanDegeri()).reversed());
+        var metin=new StringBuilder();
+        for(var o:liste.stream().limit(4).toList()){
+            metin.append(o.hareket.getZamanDegeri().toLocalTime().withSecond(0).withNano(0)).append("   ").append(o.no)
+                 .append("  ·  ").append(o.hareket.getDurum().getBaslik()).append("\n");
+        }
+        olaylar.setText(metin.toString());
+    }
+
     private JButton dugme(String yazi,boolean ana,Runnable eylem){
-        var b=new ModernDugme(yazi,ana?ArayuzStili.ANA:Color.WHITE,ana?Color.WHITE:ArayuzStili.ANA);
+        var b=new ModernDugme(yazi,ana?LACIVERT:Color.WHITE,ana?Color.WHITE:ArayuzStili.ANA);
         b.setBorder(BorderFactory.createEmptyBorder(10,12,10,12));
         b.addActionListener(e->{try{eylem.run();}catch(IllegalArgumentException|IllegalStateException ex){dur();durum.setText(ex.getMessage());}});
         return b;
     }
     private boolean gecici(){
-        return SunumSaati.aktif() || JOptionPane.showConfirmDialog(this,
-            "Geçici oturumda yalnızca örnek akış otomatik ilerler.\nBu andan sonraki işlemler kaydedilmeyecek. Devam edilsin mi?",
-            "Operasyon simülasyonu",JOptionPane.YES_NO_OPTION)==JOptionPane.YES_OPTION;
+        return SunumSaati.aktif() || Pencere.onay(this,"Geçici oturumda yalnızca örnek akış otomatik ilerler.\nBu andan sonraki işlemler kaydedilmeyecek. Devam edilsin mi?","Operasyon simülasyonu","Simülasyonu başlat");
     }
     private void dur(){akis.duraklat();}
     private void ilerlet(int dakika){akis.ileri(h,hs,dakika);}
@@ -89,8 +136,7 @@ final class CanliHarita extends JPanel {
         hava.setSelectedItem(sim.hava());trafik.setSelectedItem(sim.trafik());
         var yogun=new JCheckBox("Kampanya yoğunluğu",sim.kampanya());
         var olay=new JCheckBox("Rastgele arıza, rapor, hava ve trafik",sim.olay());
-        if(JOptionPane.showConfirmDialog(this,new Object[]{"Hava",hava,"Trafik",trafik,yogun,olay},
-            "Simülasyon koşulları",JOptionPane.OK_CANCEL_OPTION)==JOptionPane.OK_OPTION){
+        if(Pencere.onay(this,new Object[]{"Hava",hava,"Trafik",trafik,yogun,olay},"Simülasyon koşulları","Koşulları uygula")){
             sim.ayarla(h,hava.getSelectedItem().toString(),trafik.getSelectedItem().toString(),yogun.isSelected(),olay.isSelected());
             akis.yenile();
         }
@@ -132,13 +178,29 @@ final class CanliHarita extends JPanel {
         yolda=s.kargolariGetir().stream().filter(k->k.getDurum()==KargoDurumu.TRANSFERDE || k.getDurum()==KargoDurumu.IADE_YOLUNDA).toList();
         for(Sube b:Sube.values()) stok.put(b,s.raflar().adet(b));
         rotalar.clear();ekip.removeAll();
-        satir("Sahadaki ekip",LACIVERT,18,0);
+        var odak=alan.odak();
+        if(odak!=null){
+            satir("Araç ayrıntıları",LACIVERT,17,8);
+            satir(odak.getTakipNumarasi(),MAVI,14,5);
+            satir(odak.getGorunenDurum()+"  ·  "+odak.varisSubesi(),LACIVERT,13,3);
+            satir(odak.zimmetli()?odak.getKurye().toString():odak.sorumlu(),SOLUK,13,2);
+            satir("Hedef  "+odak.getTahminiTeslimat(),SOLUK,13,2);
+        }
+        ekip.add(dugme(sim.kriz.durum().isEmpty()?"Kriz başlat":"Krizi yönet",false,()->{
+            if(!sim.basladi()) throw new IllegalStateException("Önce örnek akışı başlatın.");
+            if(akis.oynuyor()) dur();
+            sim.kriz.ac(this,h);
+        }));
+        if(!sim.kriz.durum().isEmpty()) satir(sim.kriz.durum(),TURUNCU,13,5);
+        satir("Sahadaki ekip",LACIVERT,18,10);
         for(Kurye k:s.yonetim().kayitliEkip()){
             var rota=sim.duraklar(k);rotalar.put(k,rota);
             boolean uygun=s.filo().uygun(k);
             odakSatiri(k.ad()+"   ·   "+k.plaka(),uygun?YESIL:TURUNCU,14,13,rota.isEmpty()?null:rota.getFirst());
             String neden=s.mesai().uygun(k)?s.filo().arac(k).durum():"Mesai dışı";
             satir(uygun?rota.size()+" durak   ·   "+s.filo().yuk(k).size()+" paket":"Bekliyor · "+neden,SOLUK,13,2);
+            if(!s.filo().yuk(k).isEmpty()) ekip.add(dugme("3D araç yükü",false,()->YukEkrani.ac(this,s,k)));
+            if(!rota.isEmpty()) ekip.add(dugme("Rotayı karşılaştır",false,()->RotaPlani.goster(this,s,k)));
             if(!rota.isEmpty()) odakSatiri(rota.getFirst().getTakipNumarasi()+"   "+Dagitim.mahalle(rota.getFirst()),LACIVERT,13,1,rota.getFirst());
         }
         if(secili!=null){
@@ -155,6 +217,9 @@ final class CanliHarita extends JPanel {
             String bas=k.cikisSubesi()==k.varisSubesi()?"Aktarma":k.cikisSubesi().toString();
             satir(k.iadedeMi()?k.varisSubesi()+" → "+bas:bas+" → "+k.varisSubesi(),SOLUK,13,3);
         }
+        hareketler();
+        var simdi=SunumSaati.simdi();
+        geciken.setText("Geciken   "+s.kargolariGetir().stream().filter(k->k.gecikti(simdi)).count());
         long teslim=s.kargolariGetir().stream().filter(k->k.getDurum()==KargoDurumu.TESLIM_EDILDI).count();
         long saha=s.kargolariGetir().stream().filter(Kargo::zimmetli).count();
         depo.setText("Depoda   " + stok.values().stream().mapToInt(i->i).sum());
@@ -163,6 +228,7 @@ final class CanliHarita extends JPanel {
         tamam.setText("Teslim edilen   " + teslim);
         kosul.setText(sim.hava()+"   ·   "+sim.trafik()+" trafik");
         durum.setText((SunumSaati.aktif()?"Geçici oturum":"Kayıtlı oturum")+"    /    "+sim.son());
+        Tema.uygula(ekip);
         ekip.revalidate();ekip.repaint();alan.filtre(secili);
     }
 

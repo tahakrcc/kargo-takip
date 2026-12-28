@@ -19,9 +19,12 @@ final class RafSistemi implements java.io.Serializable {
         kapasite.put(b,adet);
         yerlestir(b);
     }
-    private String kod(int i){return "%c-%02d".formatted((char)('A'+i/10),i%10+1);}
+    String kod(int i){return "%c-%02d".formatted((char)('A'+i/10),i%10+1);}
     private void yerlestir(Sube b) {
         var stok=s.kargolariGetir().stream().filter(k->k.depoSubesi()==b).toList();
+        yerlestir(b, stok, yerler);
+    }
+    private void yerlestir(Sube b, List<Kargo> stok, Map<String,String> yerler) {
         var bos=new LinkedHashSet<String>();
         for(int i=0;i<sinir(b);i++) bos.add(kod(i));
         for(var k:stok) {
@@ -30,6 +33,22 @@ final class RafSistemi implements java.io.Serializable {
         }
         for(var k:stok) if(!yerler.containsKey(k.getTakipNumarasi()) && !bos.isEmpty())
             yerler.put(k.getTakipNumarasi(),bos.removeFirst());
+    }
+    Map<String,Kargo> plan(Depo depo){
+        return plan(depo, yerler);
+    }
+    // Canlandırma için yerleşimi kayıt dosyasını değiştirmeden hesapla.
+    Map<String,Kargo> onizle(Depo depo) {
+        return plan(depo, new HashMap<>(yerler));
+    }
+    private Map<String,Kargo> plan(Depo depo, Map<String,String> yerler) {
+        yerlestir(depo.sube(), depo.stok(), yerler);
+        Map<String,Kargo> raflar = new LinkedHashMap<>();
+        for (var k:depo.stok()) {
+            String kod=yerler.get(k.getTakipNumarasi());
+            if(kod!=null) raflar.put(kod,k);
+        }
+        return raflar;
     }
     String raf(Kargo k){
         if (k.depoSubesi()==null) return "—";
@@ -71,6 +90,7 @@ final class RafSistemi implements java.io.Serializable {
         if(k.getDurum()!=KargoDurumu.TRANSFERDE || s.iadeKargosuMu(k) || hedef==null || k.varisSubesi()==hedef)
             throw new IllegalStateException("Transferdeki gönderi için farklı bir varış şubesi seçin.");
         yerKontrol(hedef);
+        if(k.dolapGoz()>0) k.dolapSec(s.dagitim().bosGoz(k,hedef));
         k.yonlendir(hedef,h.getAd());
         s.kargoBildir(k,"Yeni varış şubesi · "+hedef);
         s.yonetim().kaydet(h.getAd(),no+" yönlendirildi · "+hedef);

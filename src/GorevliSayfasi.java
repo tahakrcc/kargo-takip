@@ -25,6 +25,7 @@ final class GorevliSayfasi extends Sayfa {
     }
 
     private int kargoFiltresi;
+    String atamaUyarisi = "";
 
     private void sunumGunuSec() {
         IslemFormu form = new IslemFormu();
@@ -33,13 +34,7 @@ final class GorevliSayfasi extends Sayfa {
                 "Teslimat kodu girilmezse ertesi gün kargo şubeye geçer.\n"
                         + "Üç gün alınmazsa iadeye çıkar, ertesi gün göndericiye döner.\n\n"
                         + "Sunumda yapılan değişiklikler uygulama kapanınca silinir.";
-        if (JOptionPane.showConfirmDialog(
-                        pencere,
-                        new Object[] {aciklama, form},
-                        "Gün ilerlet  ·  " + SunumSaati.tarih(),
-                        JOptionPane.OK_CANCEL_OPTION,
-                        JOptionPane.PLAIN_MESSAGE)
-                != JOptionPane.OK_OPTION) return;
+        if (!Pencere.onay(pencere,new Object[] {aciklama, form},"Gün ilerlet  ·  " + SunumSaati.tarih(),"Günü ilerlet")) return;
         try {
             gun.commitEdit();
             var sonuc = sistem.gunIlerlet(aktifHesap, (int) gun.getValue());
@@ -54,22 +49,18 @@ final class GorevliSayfasi extends Sayfa {
             metin.setForeground(LACIVERT);
             metin.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
             metin.setCaretPosition(0);
-            JOptionPane.showMessageDialog(
-                    pencere,
-                    new JScrollPane(metin),
-                    "Gün sonu  ·  " + SunumSaati.tarih(),
-                    JOptionPane.PLAIN_MESSAGE);
+            Pencere.bilgi(pencere,new JScrollPane(metin),"Gün sonu  ·  " + SunumSaati.tarih(),JOptionPane.PLAIN_MESSAGE);
         } catch (java.text.ParseException hata) {
-            JOptionPane.showMessageDialog(pencere, "1 ile 30 arasında gün seçin.");
+            Pencere.uyari(pencere,"1 ile 30 arasında gün seçin.");
         } catch (IllegalArgumentException | IllegalStateException hata) {
             hataGoster(hata);
         }
     }
 
     JPanel gorevliSayfasi() {
-        JPanel sayfa =
-                sayfaIskeleti(
-                        "Görevli Paneli", "Siparişleri kabul et ve kargoların durumunu güncelle.");
+        boolean yonetici = aktifHesap.getRol() == HesapRolu.YONETICI;
+        JPanel sayfa = sayfaIskeleti(yonetici ? "Yönetici paneli" : "Görevli paneli",
+                "Siparişleri onaylayın ve gönderileri yönetin.");
         JPanel liste = dikeyAlan();
         long siparisSayisi =
                 sistem.getSiparisler().stream()
@@ -88,7 +79,8 @@ final class GorevliSayfasi extends Sayfa {
                         .filter(k -> k.getDurum() == KargoDurumu.TESLIM_EDILDI)
                         .count();
         ozetEkle(liste, siparisSayisi + gonderiSayisi + iadeSayisi, teslim);
-        if (aktifHesap.getRol() == HesapRolu.YONETICI) sunumEkle(liste);
+        if (yonetici) sunumEkle(liste);
+        if (pencere.bulutYoneticisi()) otomatikAtamaEkle(liste);
         siparisleriEkle(liste, siparisSayisi);
         gonderileriEkle(liste, gonderiSayisi);
         iadeleriEkle(liste, iadeSayisi);
@@ -113,30 +105,56 @@ final class GorevliSayfasi extends Sayfa {
         liste.add(Box.createVerticalStrut(14));
     }
 
-    private void sunumEkle(JPanel liste) {
-        JButton ileri = dugme("Gün ilerlet", true);
-        ileri.addActionListener(e -> sunumGunuSec());
-        String bilgi =
-                SunumSaati.aktif()
-                        ? "Geçici oturum açık. Değişiklikler kaydedilmez."
-                        : "Teslimat ve iade sürelerini geçici bir oturumda dene.";
-        var afis = new GirisTanitimPaneli(true);
-        afis.setAlignmentX(Component.LEFT_ALIGNMENT);
-        afis.setBorder(BorderFactory.createEmptyBorder(20, 25, 18, 20));
-        var yazi = dikeyAlan();
-        yazi.add(yazi("Sunum   ·   " + SunumSaati.tarih(), 19, Font.BOLD, Color.WHITE));
-        yazi.add(Box.createVerticalStrut(7));
-        yazi.add(yazi(bilgi, 14, Font.PLAIN, ArayuzStili.MENU));
-        yazi.add(Box.createVerticalStrut(14));
-        var harita = git("Canlı harita", "canli", false);
-        harita.setIcon(new Simge("canli", 18));
-        yazi.add(islemler(harita, ileri));
-        afis.add(yazi, BorderLayout.WEST);
-        liste.add(afis);
+    private void otomatikAtamaEkle(JPanel liste) {
+        boolean acik = pencere.eceyeOtomatikAta();
+        var satir = kart();
+        satir.setLayout(new BorderLayout(12,0));
+        satir.setBorder(BorderFactory.createEmptyBorder(12,16,12,16));
+        var bilgi = dikeyAlan();
+        bilgi.add(yazi("Ece Kaya  ·  " + (acik ? "Otomatik atama açık" : "Otomatik atama kapalı"),
+            15, Font.BOLD, acik ? ANA : LACIVERT));
+        bilgi.add(Box.createVerticalStrut(4));
+        boolean hata = acik && !atamaUyarisi.isBlank();
+        bilgi.add(yazi(hata ? atamaUyarisi : "Siparişler onaylanır ve Ece’ye atanır. Zimmeti Ece alır.",
+            13, Font.PLAIN, hata ? ArayuzStili.UYARI : SOLUK));
+        satir.add(bilgi);
+        var sec = dugme(acik ? "Atamayı durdur" : "Otomatik ata", !acik);
+        sec.addActionListener(e -> {
+            if (!acik && !Pencere.onay(pencere,
+                "Bekleyen ve yeni mağaza siparişleri bu oturumda otomatik onaylanıp varış deposuna alınacak ve Ece’ye atanacak.",
+                "Otomatik atama", "Etkinleştir")) return;
+            pencere.otomatikAtamaSec(!acik);
+            sayfaAc("gorevli");
+        });
+        satir.add(sec, BorderLayout.EAST);
+        liste.add(Box.createVerticalStrut(10));
+        liste.add(satir);
     }
 
-    private JPanel onayDugmeleri(Runnable kabul, Runnable ret) {
-        return islemler(islem("Reddet", "gorevli", ret), anaIslem("Kabul et", "gorevli", kabul));
+    private void sunumEkle(JPanel liste) {
+        var satir = kart();
+        satir.setLayout(new BorderLayout(12,0));
+        satir.setBorder(BorderFactory.createEmptyBorder(12,16,12,10));
+        var bilgi = dikeyAlan();
+        bilgi.add(yazi("Sunum  ·  " + SunumSaati.tarih(),15,Font.BOLD,LACIVERT));
+        bilgi.add(Box.createVerticalStrut(4));
+        bilgi.add(yazi(SunumSaati.aktif() ? "Geçici oturumda değişiklikler kaydedilmez."
+            : "Gün ilerletmek geçici oturum başlatır.",13,Font.PLAIN,SOLUK));
+        satir.add(bilgi);
+        var ileri = dugme("Gün ilerlet", false);
+        ileri.addActionListener(e -> sunumGunuSec());
+        var harita = git("Canlı harita", "canli", false);
+        harita.setIcon(new Simge("canli",18));
+        satir.add(islemler(harita, ileri), BorderLayout.EAST);
+        liste.add(satir);
+    }
+
+    private JPanel onayDugmeleri(String kayit, Runnable kabul, Runnable ret) {
+        return islemler(islem("Reddet", "gorevli", () -> {
+            if (Pencere.onay(pencere,kayit,"Talep reddedilsin mi?","Reddet")) ret.run();
+        }), anaIslem("Kabul et", "gorevli", () -> {
+            if (Pencere.onay(pencere,kayit,"Talep kabul edilsin mi?","Kabul et")) kabul.run();
+        }));
     }
 
     private void siparisleriEkle(JPanel liste, long siparisSayisi) {
@@ -172,7 +190,7 @@ final class GorevliSayfasi extends Sayfa {
                             SOLUK));
             kart.add(bilgi, BorderLayout.CENTER);
             kart.add(
-                    onayDugmeleri(
+                    onayDugmeleri(siparis.getNumara()+"  ·  "+siparis.getOzet()+"\n"+siparis.getAlici().getAd()+"  ·  "+para(siparis.getGenelToplam()),
                             () -> sistem.siparisKabulEt(gorevli, siparis.getNumara()),
                             () -> sistem.siparisReddet(gorevli, siparis.getNumara())),
                     BorderLayout.EAST);
@@ -213,7 +231,7 @@ final class GorevliSayfasi extends Sayfa {
                     yazi(talep.getPaket() + "  ·  " + para(talep.getUcret()), 12, Font.BOLD, ANA),
                     BorderLayout.SOUTH);
             satir.add(
-                    onayDugmeleri(
+                    onayDugmeleri(talep.getNumara()+"  ·  "+talep.getUrunAdi()+"\n"+talep.getAlici().getAd()+"  ·  "+para(talep.getUcret()),
                             () -> sistem.gonderiKabulEt(gorevli, talep.getNumara()),
                             () -> sistem.gonderiReddet(gorevli, talep.getNumara())),
                     BorderLayout.EAST);
@@ -239,7 +257,7 @@ final class GorevliSayfasi extends Sayfa {
                                     + "  ·  "
                                     + iade.getSiparis().getHesap().getAd()
                                     + "  ·  "
-                                    + iade.getSiparis().getOzet()
+                                    + iade.ozet()
                                     + "  ·  "
                                     + iade.getNeden(),
                             13,
@@ -247,8 +265,8 @@ final class GorevliSayfasi extends Sayfa {
                             LACIVERT),
                     BorderLayout.CENTER);
             satir.add(
-                    onayDugmeleri(
-                            () -> sistem.iadeKabulEt(gorevli, iade.getNumara()),
+                    onayDugmeleri(iade.getNumara()+"  ·  "+iade.ozet()+"  ·  "+para(iade.getIadeTutari())+"\n"+iade.getNeden()+"\nEvden alım · "+Kurye.ECE.ad()+"\n"+sistem.iadeAdresi(iade.getSiparis()),
+                            () -> sistem.evdenIadeOnayla(aktifHesap, iade.getNumara()),
                             () -> sistem.iadeReddet(gorevli, iade.getNumara())),
                     BorderLayout.EAST);
             satir.setMaximumSize(new Dimension(1500, 85));
@@ -328,30 +346,21 @@ final class GorevliSayfasi extends Sayfa {
             if (kargo.teslimatBasarisizMi()) {
                 sistem.yenidenDagitimaCikar(gorevli, kargo.getTakipNumarasi());
             } else if (kargo.getDurum() == KargoDurumu.DAGITIMDA && !kargo.subeSuresiDoldu()) {
-                JPanel form = new JPanel(new GridLayout(0, 1, 5, 5));
-                JTextField kod = new JTextField();
-                JTextField teslimAlan =
-                        new JTextField(
-                                sistem.iadeKargosuMu(kargo)
-                                        ? "TK Mağaza İade Birimi"
-                                        : kargo.getAlici().getAd());
-                if (!sistem.iadeKargosuMu(kargo)) {
-                    form.add(
-                            new JLabel(
-                                    kargo.getTeslimatTercihi() == TeslimatTercihi.SUBEDEN
-                                            ? "Şubeden alım için 4 haneli teslimat kodu"
-                                            : "Alıcının 4 haneli teslimat kodu"));
-                    form.add(kod);
+                var form = new IslemFormu();
+                var kod = new javax.swing.JPasswordField(16);
+                boolean iade = sistem.iadeKargosuMu(kargo);
+                form.bilgi("Takip numarası",kargo.getTakipNumarasi());
+                if (!iade) {
+                    ArayuzStili.alan(kod);
+                    boolean sube = kargo.getTeslimatTercihi() == TeslimatTercihi.SUBEDEN;
+                    form.ekle(sube ? "Şubeden alım kodu (4 hane)" : "Teslimat kodu (4 hane)",kod);
                 }
-                form.add(new JLabel("Teslim alan kişi"));
-                form.add(teslimAlan);
-                if (JOptionPane.showConfirmDialog(
-                                pencere, form, "Teslimatı tamamla", JOptionPane.OK_CANCEL_OPTION)
-                        != JOptionPane.OK_OPTION) return;
+                var teslimAlan = form.metin("Teslim alan kişi",iade ? "TK Mağaza İade Birimi" : kargo.getAlici().getAd());
+                if (!form.onay(pencere,"Teslimat bilgileri","Teslimatı tamamla")) return;
                 sistem.kargoIlerlet(
                         gorevli,
                         kargo.getTakipNumarasi(),
-                        sistem.iadeKargosuMu(kargo) ? null : kod.getText().trim(),
+                        iade ? null : new String(kod.getPassword()).trim(),
                         teslimAlan.getText().trim());
             } else {
                 sistem.kargoIlerlet(gorevli, kargo.getTakipNumarasi());
@@ -423,8 +432,7 @@ final class GorevliSayfasi extends Sayfa {
                 basarisiz.addActionListener(
                         olay -> {
                             String neden =
-                                    JOptionPane.showInputDialog(
-                                            pencere, "Teslim edilememe nedeni:");
+                                    Pencere.sor(pencere,"Teslim edilememe nedeni:","Teslimat sorunu","","Sorunu bildir");
                             if (neden == null) return;
                             try {
                                 sistem.teslimEdilemedi(gorevli, kargo.getTakipNumarasi(), neden);

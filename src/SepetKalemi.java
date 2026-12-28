@@ -19,6 +19,14 @@ public class SepetKalemi implements java.io.Serializable {
         return birimFiyat == 0 ? new SepetKalemi(urun, adet) : this;
     }
 
+    SepetKalemi(SepetKalemi asil, int adet) {
+        if (adet < 1 || adet > asil.adet) throw new IllegalArgumentException("İade adedi geçersiz.");
+        this.urun = asil.urun;
+        this.adet = adet;
+        this.birimFiyat = asil.birimFiyat;
+        this.urunAdi = asil.urunAdi;
+    }
+
     public String getUrunAdi() { return urunAdi == null ? urun.getAd() : urunAdi; }
     public Urun getUrun() { return urun; }
     public int getAdet() { return adet; }

@@ -7,7 +7,7 @@ final class AlanKenari extends AbstractBorder {
     AlanKenari(String simge) { this.simge = simge; }
 
     public Insets getBorderInsets(Component alan, Insets pay) {
-        pay.set(11,simge == null ? 14 : 42,11,14);
+        pay.set(10,simge == null ? 12 : 40,10,12);
         return pay;
     }
 
@@ -15,9 +15,10 @@ final class AlanKenari extends AbstractBorder {
         Graphics2D g = (Graphics2D) grafik.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
         boolean odakta = alan.isFocusOwner();
-        g.setColor(odakta ? ArayuzStili.ANA : ArayuzStili.KENAR);
+        g.setColor(odakta ? (Tema.koyu ? new Color(0x62cfc0) : ArayuzStili.ANA)
+            : (Tema.koyu ? new Color(0x547086) : ArayuzStili.KENAR));
         g.setStroke(new BasicStroke(odakta ? 2f : 1f));
-        g.drawRoundRect(x+1,y+1,w-3,h-3,18,18);
+        g.drawRoundRect(x+1,y+1,w-3,h-3,14,14);
         if (simge != null) new Simge(simge,18).paintIcon(alan,g,x+14,y+(h-18)/2);
         g.dispose();
     }

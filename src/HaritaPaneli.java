@@ -1,16 +1,5 @@
-import javax.imageio.ImageIO;
 import javax.swing.JPanel;
 import javax.swing.Timer;
-import java.awt.image.BufferedImage;
-import java.io.IOException;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.awt.*;
 import java.awt.event.*;
@@ -20,8 +9,6 @@ import java.util.function.Consumer;
 import javax.swing.JButton;
 
 public final class HaritaPaneli extends JPanel {
-    private static final int PARCA=256;
-    private static final HttpClient istemci=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private static final Color LACIVERT=ArayuzStili.KOYU,MAVI=ArayuzStili.MAVI,YESIL=ArayuzStili.YESIL,
         TURUNCU=new Color(0xb95613);
     private final KargoSistemi s;
@@ -31,7 +18,7 @@ public final class HaritaPaneli extends JPanel {
     private final Consumer<Sube> sec;
     private final Runnable degisti;
     private Sube secili;
-    private boolean ilk=true, tamRota;
+    private boolean ilk=true, tamRota, gpsGorunuyor;
     private KargoDurumu durum;
     private final JButton izle, onizle;
     private Kargo oncekiArac;
@@ -45,6 +32,11 @@ public final class HaritaPaneli extends JPanel {
     private int z=13;
     private Point tut;
     private Kargo odak;
+    private final Map<Kargo,AracIzi> izler = new HashMap<>();
+    private boolean gece, otomatik=true;
+    private Consumer<Kargo> secim = k -> {};
+    void aracSecildi(Consumer<Kargo> dinleyici) { secim = dinleyici; }
+    Kargo odak() { return odak; }
 
     HaritaPaneli(KargoSistemi s,Kargo takip,Consumer<Sube> sec,Runnable degisti){
         this(s,takip,sec,null,degisti);
@@ -54,9 +46,10 @@ public final class HaritaPaneli extends JPanel {
     }
     private HaritaPaneli(KargoSistemi s,Kargo takip,Consumer<Sube> sec,KuryeIsaretleri kurye,Runnable degisti){
         this.s=s;this.takip=takip;this.sec=sec;this.kurye=kurye;this.degisti=degisti;
+        gece=Tema.koyu || takip==null && kurye==null;
         akis=s.akis();
         izle=dugme("Aracı izle",()->{
-            if(takip!=null) odakla(takip);
+            if(takip!=null){otomatik=true;odakla(takip);}
             else if(!seferler.isEmpty()) odakla(seferler.getFirst().k());
         });
         onizle=dugme("Müşteri görünümü",()->{
@@ -78,7 +71,7 @@ public final class HaritaPaneli extends JPanel {
             add(onizle);
             malatya();
         }else{
-            add(dugme("Rota",this::sigdir));
+            add(dugme("Rota",()->{otomatik=false;sigdir();}));
             add(izle);
         }
         var fare=new MouseAdapter(){
@@ -86,6 +79,7 @@ public final class HaritaPaneli extends JPanel {
             public void mouseReleased(MouseEvent e){tut=null;}
             public void mouseDragged(MouseEvent e){
                 if(tut==null) return;
+                otomatik=false;
                 odagiBirak();
                 cx+=(tut.x-e.getX())/(double)olcek();
                 cy+=(tut.y-e.getY())/(double)olcek();
@@ -99,14 +93,14 @@ public final class HaritaPaneli extends JPanel {
                     var durak=kurye.yakin(e.getPoint());
                     if(durak!=null){duragaGit(durak);return;}
                 }
+                var k=yakin(e.getPoint());
+                if(k!=null){odakla(k);return;}
                 for(var satir:etiketler.entrySet()) if(satir.getValue().contains(e.getPoint())){
                     Sube b=satir.getKey();
                     if(z<10){ortala(new YolRotasi.Nokta(b.konum()),13);return;}
                     odagiBirak();sec.accept(b==secili?null:b);return;
                 }
-                var k=yakin(e.getPoint());
-                if(k!=null) odakla(k);
-                else if(e.getClickCount()==2) zoom(z+1,e.getX(),e.getY());
+                if(e.getClickCount()==2) zoom(z+1,e.getX(),e.getY());
                 else {odagiBirak();if(secili!=null) sec.accept(null);repaint();}
             }
         };
@@ -123,9 +117,16 @@ public final class HaritaPaneli extends JPanel {
         b.getAccessibleContext().setAccessibleName(metin.equals("+")?"Yakınlaştır":metin.equals("−")?"Uzaklaştır":metin);
         return b;
     }
+    void tema(){
+        boolean yeni=Tema.koyu || takip==null && kurye==null;
+        if(yeni==gece)return;
+        gece=yeni;
+        if(zemin!=null){zemin.kapat();zemin=new HaritaZemini(this,gece);}
+        repaint();
+    }
     public void addNotify(){
         super.addNotify();
-        zemin=new HaritaZemini(this);
+        zemin=new HaritaZemini(this,gece);
         akis.bagla(this);
         tekrar.start();
     }
@@ -140,10 +141,12 @@ public final class HaritaPaneli extends JPanel {
         secili=b;
         repaint();
     }
+    private List<CanliAkis.Sefer> onizleme;
+    void onizle(List<Kargo> sira){ onizleme=akis.etaplar(sira); }
     void yenile(){
         seferler.clear();
         if(kurye!=null){
-            for(var t:akis.seferler()) if(kurye.rota.kapsar(t)) seferler.add(t);
+            for(var t:onizleme==null?akis.seferler():onizleme) if(kurye.rota.kapsar(t)) seferler.add(t);
             izle.setVisible(!seferler.isEmpty());
             if(ilk){
                 ilk=false;
@@ -162,6 +165,12 @@ public final class HaritaPaneli extends JPanel {
                 javax.swing.SwingUtilities.invokeLater(()->{if(isDisplayable()) sigdir();});
             }
         }
+        izler.keySet().removeIf(k -> seferler.stream().noneMatch(t -> t.aktif() && t.k()==k));
+        boolean gps = seferler.stream().anyMatch(t -> akis.telefonKonumu(t) != null);
+        if (gps != gpsGorunuyor && (kurye != null || takip != null)) {
+            javax.swing.SwingUtilities.invokeLater(() -> { if(isDisplayable()) sigdir(); });
+        }
+        gpsGorunuyor = gps;
         degisti.run();
         repaint();
     }
@@ -207,6 +216,7 @@ public final class HaritaPaneli extends JPanel {
         var a=t.hat().bas();var b=t.hat().son();
         alan.add(a.x(),a.y());
         alan.add(b.x(),b.y());
+        if (akis.telefonKonumu(t) != null) alan.add(akis.konum(t));
         var yol=akis.yollar().bul(t.hat());
         if(yol!=null) alan.add(yol.sinirlar());
     }
@@ -254,6 +264,7 @@ public final class HaritaPaneli extends JPanel {
     private int olcek(){return 256<<z;}
     private void sinirla(){cx=Math.clamp(cx,0,1);cy=Math.clamp(cy,0,1);}
     private void zoom(int yeni,int x,int y){
+        otomatik=false;
         odagiBirak();
         double once=1.0/olcek();z=Math.clamp(yeni,5,18);
         cx+=(x-getWidth()/2.)*(once-1.0/olcek());
@@ -266,33 +277,41 @@ public final class HaritaPaneli extends JPanel {
     }
     private void odagiBirak(){
         tamRota=false;
-        odak=null;
+        if (odak!=null) {
+            odak=null;
+            secim.accept(null);
+        }
         onizle.setVisible(false);
     }
     void odakla(Kargo k){
         tamRota=false;
         onizle.setVisible(takip==null && kurye==null);
-        odak=k;z=k.zimmetli()?15:k.cikisSubesi().saat(k.varisSubesi())>0?11:14;repaint();
+        odak=k;secim.accept(k);z=k.zimmetli()?15:k.cikisSubesi().saat(k.varisSubesi())>0?11:14;repaint();
     }
     private void hat(Graphics2D g,YolRotasi r,Color renk,boolean aktif){
         var c=r.cizgi(olcek());
-        g.setStroke(new BasicStroke(aktif?6.5f:4,1,1));g.setColor(new Color(255,255,255,208));g.draw(c);
+        g.setStroke(new BasicStroke(aktif?6.5f:4,1,1));g.setColor(gece ? new Color(8,19,34) : new Color(255,255,255,208));g.draw(c);
         g.setStroke(aktif?new BasicStroke(3.6f,1,1):new BasicStroke(2f,1,1,1,new float[]{4,5},0));
-        g.setColor(renk);g.draw(c);
+        g.setColor(!gece ? renk : renk==MAVI ? new Color(0x65b8ff) : renk==YESIL ? new Color(0x4deac0) : ArayuzStili.ALTIN);g.draw(c);
     }
     private Point aracNoktasi(CanliAkis.Sefer t,int sol,int ust){
         var p=akis.konum(t);
         return new Point((int)Math.round(p.x*olcek())-sol,(int)Math.round(p.y*olcek())-ust);
     }
-    private void arac(Graphics2D g,Point p,Kargo k,Color renk){
+    private void arac(Graphics2D g,Point p,CanliAkis.Sefer t,int sol,int ust,Color renk){
         int x=p.x,y=p.y;
         if(x< -18 || x>getWidth()+18 || y< -18 || y>getHeight()+18) return;
-        araclar.put(p,k);
+        araclar.put(p,kim(t));
+        var iz=izler.computeIfAbsent(t.k(), k -> new AracIzi());
+        double aci=iz.ciz(g,akis.konum(t),akis.telefonKonumu(t)!=null,olcek(),sol,ust);
         g.setColor(new Color(15,37,60,54));g.fillOval(x-18,y-16,36,36);
         g.setColor(Color.WHITE);g.fillOval(x-16,y-16,32,32);
         g.setColor(renk);g.fillOval(x-14,y-14,28,28);
+        var eski=g.getTransform();
+        g.rotate(aci,x,y);
         g.setColor(Color.WHITE);g.fillRoundRect(x-9,y-6,11,9,3,3);g.fillRoundRect(x+3,y-3,6,6,2,2);
         g.fillOval(x-7,y+4,4,4);g.fillOval(x+4,y+4,4,4);
+        g.setTransform(eski);
     }
     private void sube(Graphics2D g,Sube b,int sol,int ust){
         var nokta=new YolRotasi.Nokta(b.konum());
@@ -361,6 +380,14 @@ public final class HaritaPaneli extends JPanel {
         super.paintComponent(grafik);
         if(getWidth()<1 || getHeight()<1 || zemin==null) return;
         var yollar=akis.yollar();
+        if(otomatik && takip!=null && takip.zimmetli() && !seferler.isEmpty()){
+            var t=seferler.getFirst();
+            if(t.k()==takip && !t.bekliyor()){
+                var gps=akis.telefonKonumu(t);
+                boolean yakin=gps==null ? akis.oran(t)>.78 : Dagitim.km(gps,s.getRota(takip).getLast())<.3;
+                if(yakin && z<17){tamRota=false;odak=takip;z=17;}
+            }
+        }
         if(odak!=null) for(var t:seferler) if(kim(t)==odak){
             var p=akis.konum(t);cx=p.x;cy=p.y;break;
         }
@@ -368,11 +395,11 @@ public final class HaritaPaneli extends JPanel {
         var g=(Graphics2D)grafik.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
         g.clip(new RoundRectangle2D.Double(0,0,getWidth(),getHeight(),32,32));
-        g.setColor(new Color(0xe6edf2));
+        g.setColor(gece?LACIVERT:new Color(0xe6edf2));
         g.fillRect(0,0,getWidth(),getHeight());
         zemin.guncelle(z,sol,ust);
         boolean dolu=zemin.ciz(g,sol,ust);
-        g.setColor(new Color(255,255,255,43));g.fillRect(0,0,getWidth(),getHeight());
+        if(!gece){g.setColor(new Color(255,255,255,43));g.fillRect(0,0,getWidth(),getHeight());}
         etiketler.clear();araclar.clear();
         int eksik=0;
         boolean hata=false;
@@ -395,7 +422,16 @@ public final class HaritaPaneli extends JPanel {
         katman.dispose();
         duraklar(g,sol,ust);
         for(var t:seferler) if(t.aktif() && gorunur(t)){
-            arac(g,aracNoktasi(t,sol,ust),kim(t),yollar.bul(t.hat())==null?TURUNCU:renk(t));
+            Point nokta = aracNoktasi(t,sol,ust);
+            boolean gps = akis.telefonKonumu(t) != null;
+            arac(g,nokta,t,sol,ust,gps ? YESIL : yollar.bul(t.hat())==null?TURUNCU:renk(t));
+            g.setFont(ArayuzStili.yazi(11,Font.BOLD));
+            String kaynak = gps ? "GPS" : "Simülasyon";
+            int genislik = g.getFontMetrics().stringWidth(kaynak) + 12;
+            g.setColor(gps ? YESIL : LACIVERT);
+            g.fillRoundRect(nokta.x-genislik/2,nokta.y-37,genislik,18,10,10);
+            g.setColor(Color.WHITE);
+            g.drawString(kaynak,nokta.x-genislik/2+6,nokta.y-24);
         }
         g.setFont(ArayuzStili.yazi(12,Font.BOLD));
         if(!dolu) bilgi(g,zemin.eksik()?"Bazı harita parçaları çevrimdışı":"Harita yükleniyor…",9,53);
@@ -426,34 +462,4 @@ public final class HaritaPaneli extends JPanel {
         bilgi(g,"© OpenStreetMap contributors · OSRM",-1,y);
         g.dispose();
     }
-
-    static BufferedImage parcaGetir(int yakinlik, int x, int y) throws IOException, InterruptedException {
-        Path dizin = Path.of(System.getProperty("java.io.tmpdir"), "tk-kargo-harita", String.valueOf(yakinlik));
-        Files.createDirectories(dizin);
-        Path dosya = dizin.resolve(x + "-" + y + ".png");
-        BufferedImage eski = Files.isRegularFile(dosya) ? ImageIO.read(dosya.toFile()) : null;
-        if (eski != null && Files.getLastModifiedTime(dosya).toInstant().isAfter(Instant.now().minus(Duration.ofDays(7)))) {
-            return eski;
-        }
-        String adres = System.getProperty("tk.harita", "https://tile.openstreetmap.org/") + yakinlik + "/" + x + "/" + y + ".png";
-        HttpRequest istek = HttpRequest.newBuilder(URI.create(adres))
-            .header("User-Agent", "TKKargoOdev/1.0 (Malatya student project)")
-            .timeout(Duration.ofSeconds(7)).GET().build();
-        try {
-            var cevap = istemci.send(istek, HttpResponse.BodyHandlers.ofByteArray());
-            if (cevap.statusCode() != 200) return eski;
-            var resim = ImageIO.read(new java.io.ByteArrayInputStream(cevap.body()));
-            if (resim == null || resim.getWidth()!=PARCA || resim.getHeight()!=PARCA) return eski;
-            Path gecici = Files.createTempFile(dizin, "parca-", ".tmp");
-            try {
-                Files.write(gecici, cevap.body());
-                Files.move(gecici, dosya, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            } finally { Files.deleteIfExists(gecici); }
-            return resim;
-        } catch (IOException hata) {
-            if (eski != null) return eski;
-            throw hata;
-        }
-    }
-
 }

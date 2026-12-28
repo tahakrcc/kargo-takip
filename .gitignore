@@ -9,3 +9,8 @@ mobil/android/**/build/
 mobil/android/local.properties
 mobil/ios/build/
 **/xcuserdata/
+
+.env
+.env.*
+*.pem
+*.key

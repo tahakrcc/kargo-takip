@@ -25,8 +25,18 @@ public class UygulamaPenceresi extends JFrame {
     final HesapServisi hesapServisi;
     final Hesap aktifHesap;
 
-    private final JPanel icerik = new JPanel(new BorderLayout());
+    private int kayma;
+    private final JPanel icerik = new JPanel(new BorderLayout()){
+        protected void paintChildren(java.awt.Graphics g) {
+            var kat=g.create();
+            kat.translate(0,kayma);
+            super.paintChildren(kat);
+            kat.dispose();
+        }
+    };
+    private final JPanel kimlik = new JPanel(new BorderLayout(10,0));
     private String acikSayfa;
+    private boolean eceyeOtomatikAta;
     private int sonBildirimSayisi = -1;
     private Bildirim gosterilenYaklasma;
     private final ModernDugme yaklasma = new ModernDugme("", ANA, Color.WHITE);
@@ -89,6 +99,10 @@ public class UygulamaPenceresi extends JFrame {
         addWindowListener(new java.awt.event.WindowAdapter() {
             public void windowOpened(java.awt.event.WindowEvent e) {
                 kontrol.start();
+                if (depo!=null && depo.bulut!=null) {
+                    bulutDurumu("Bulut");
+                    depo.bulut.izle(UygulamaPenceresi.this,veri);
+                }
                 if (aktifHesap.getRol() == HesapRolu.MUSTERI) {
                     yeniBildirimleriGoster();
                     bildirim.start();
@@ -112,69 +126,94 @@ public class UygulamaPenceresi extends JFrame {
         JPanel menu = new JPanel() {
             protected void paintComponent(java.awt.Graphics g) {
                 var katman=(java.awt.Graphics2D)g.create();
-                katman.setPaint(new java.awt.GradientPaint(0,0,new Color(0x123841),getWidth(),getHeight(),new Color(0x0a202b)));
+                katman.setColor(ArayuzStili.KOYU);
                 katman.fillRect(0,0,getWidth(),getHeight());
                 katman.setColor(new Color(255,255,255,30));
-                katman.drawLine(20,getHeight()-63,getWidth()-20,getHeight()-63);
+                katman.drawLine(20,getHeight()-57,getWidth()-20,getHeight()-57);
                 katman.dispose();
             }
         };
         menu.setLayout(new BoxLayout(menu,BoxLayout.Y_AXIS));
         menu.setOpaque(true);
-        menu.setPreferredSize(new Dimension(222, 0));
-        menu.setBorder(BorderFactory.createEmptyBorder(23,15,15,15));
+        menu.setPreferredSize(new Dimension(224, 0));
+        menu.setBorder(BorderFactory.createEmptyBorder(17,14,10,14));
         JLabel marka = Sayfa.yazi("TK Kargo", 22, Font.BOLD, Color.WHITE);
         marka.setIcon(new Simge("logo",34));
         marka.setIconTextGap(10);
         marka.setBorder(BorderFactory.createEmptyBorder(0,10,0,0));
-        menu.add(marka);
-        menu.add(Box.createVerticalStrut(18));
-        if (aktifHesap.getRol() == HesapRolu.MUSTERI) {
-            menuBolumu(menu,"ALIŞVERİŞ");
-            menuButonu(menu,"Mağaza","magaza");
-            menuButonu(menu,"Sepetim","sepet");
-            menuButonu(menu,"Siparişlerim","siparisler");
-            menuButonu(menu,"İadelerim","iadeler");
-            menu.add(Box.createVerticalStrut(19));
-            menuBolumu(menu,"GÖNDERİ VE HESAP");
-            menuButonu(menu,"Kargo takibi","takip");
-            menuButonu(menu,"Gönderilerim","gonderiler");
-            menuButonu(menu,"Envanterim","envanter");
-            menuButonu(menu,"Cüzdanım","cuzdan");
-            menuButonu(menu,"Bildirimler","bildirimler");
-            menuButonu(menu,"Hesabım","profil");
-        } else if (aktifHesap.getRol() == HesapRolu.KURYE) {
-            menuBolumu(menu,"DAĞITIM");
-            menuButonu(menu,"Görevlerim","kurye");
+        menu.add(Tema.marka(marka));
+        menu.add(Box.createVerticalStrut(6));
+        var rol = aktifHesap.getRol();
+        if (rol == HesapRolu.MUSTERI) {
+            menuBolumu(menu, "ALIŞVERİŞ");
+            menuButonu(menu, "Mağaza", "magaza");
+            menuButonu(menu, "Sepetim", "sepet");
+            menuButonu(menu, "Siparişlerim", "siparisler");
+            menuButonu(menu, "İadelerim", "iadeler");
+            menuBolumu(menu, "KARGO");
+            menuButonu(menu, "Kargo takibi", "takip");
+            menuButonu(menu, "Gönderilerim", "gonderiler");
+            menuButonu(menu, "Envanterim", "envanter");
+            menuButonu(menu, "Kargo işlemleri", "operasyon");
+            menuBolumu(menu, "HESAP");
+            menuButonu(menu, "Cüzdanım", "cuzdan");
+            menuButonu(menu, "Bildirimler", "bildirimler");
+            menuButonu(menu, "Hesabım", "profil");
+        } else if (rol == HesapRolu.KURYE) {
+            menuBolumu(menu, "DAĞITIM");
+            menuButonu(menu, "Görevlerim", "kurye");
+            menuButonu(menu, "Operasyon", "operasyon");
         } else {
-            menuBolumu(menu,"KARGO YÖNETİMİ");
-            menuButonu(menu,"Şube ve depo","depo");
-            menuButonu(menu,"Görevli paneli","gorevli");
-            menuButonu(menu,"Kargo takibi","takip");
-            if (aktifHesap.getRol() == HesapRolu.YONETICI) {
-                menu.add(Box.createVerticalStrut(18));
-                menuBolumu(menu,"İŞLETME");
-                menuButonu(menu,"Kullanıcılar","kullanicilar");
-                menuButonu(menu,"İşletme","isletme");
-                menuButonu(menu,"Raporlar","raporlar");
-                menuButonu(menu,"İşlem günlüğü","gunluk");
+            menuBolumu(menu, "KARGO");
+            menuButonu(menu, rol == HesapRolu.YONETICI ? "Yönetici paneli" : "Görevli paneli", "gorevli");
+            menuButonu(menu, "Şube ve depo", "depo");
+            menuButonu(menu, "Kargo takibi", "takip");
+            menuBolumu(menu, "SAHA");
+            if (rol == HesapRolu.YONETICI) {
+                menuButonu(menu, "Canlı harita", "canli");
+                menuButonu(menu, "3D Operasyon", "merkez3d");
+            }
+            menuButonu(menu, "Operasyon", "operasyon");
+            if (rol == HesapRolu.YONETICI) {
+                menuBolumu(menu, "YÖNETİM");
+                menuButonu(menu, "Kullanıcılar", "kullanicilar");
+                menuButonu(menu, "İşletme", "isletme");
+                menuButonu(menu, "Raporlar", "raporlar");
+                menuButonu(menu, "İşlem günlüğü", "gunluk");
             }
         }
-        if (aktifHesap.getRol() == HesapRolu.YONETICI) {
-            menu.add(Box.createVerticalStrut(18));
-            menuBolumu(menu,"SAHA");
-        }
-        menuButonu(menu,"Operasyon","operasyon");
-        if (aktifHesap.getRol()==HesapRolu.YONETICI) menuButonu(menu,"Canlı harita","canli");
-        if (aktifHesap.getRol() != HesapRolu.KURYE) menuButonu(menu,"Destek","destek");
+        if (rol != HesapRolu.KURYE) menuButonu(menu, "Destek", "destek");
         menu.add(Box.createVerticalGlue());
+        kimlik.setOpaque(false);
+        kimlik.setAlignmentX(LEFT_ALIGNMENT);
+        kimlik.setBorder(BorderFactory.createEmptyBorder(5,6,9,0));
+        kimlik.setMaximumSize(new Dimension(200,54));
+        menu.add(kimlik);
         menuButonu(menu,"Çıkış yap","cikis");
         return menu;
     }
 
+    private void kimligiGuncelle() {
+        String tamAd = aktifHesap.getAd();
+        kimlik.removeAll();
+        kimlik.add(Rozet.avatar(tamAd), BorderLayout.WEST);
+        JPanel bilgi = new JPanel(new java.awt.GridLayout(2,1));
+        bilgi.setOpaque(false);
+        JLabel ad = Sayfa.yazi(tamAd,13,Font.BOLD,Color.WHITE);
+        ad.setToolTipText(tamAd);
+        String[] adlar = tamAd.split("\\s+");
+        if (ad.getPreferredSize().width > 140 && adlar.length > 2)
+            ad.setText(adlar[0] + " " + adlar[adlar.length - 1]);
+        bilgi.add(ad);
+        bilgi.add(Sayfa.yazi(aktifHesap.getRol().getBaslik(),12,Font.PLAIN,ArayuzStili.MENU));
+        kimlik.add(bilgi);
+        kimlik.revalidate();
+        kimlik.repaint();
+    }
+
     private void menuBolumu(JPanel menu, String baslik) {
-        JLabel etiket = Sayfa.yazi(baslik, 11, Font.BOLD, new Color(0x9dbec3));
-        etiket.setBorder(BorderFactory.createEmptyBorder(0,13,10,0));
+        JLabel etiket = Sayfa.yazi(baslik, 11, Font.BOLD, new Color(0xa6bfd6));
+        etiket.setBorder(BorderFactory.createEmptyBorder(10,13,5,0));
         menu.add(etiket);
     }
 
@@ -183,9 +222,9 @@ public class UygulamaPenceresi extends JFrame {
         dugme.setFont(ArayuzStili.yazi(14, Font.PLAIN));
         dugme.setIcon(new Simge(sayfa,19));
         dugme.setIconTextGap(12);
-        dugme.setBorder(BorderFactory.createEmptyBorder(8,13,8,6));
-        dugme.setMaximumSize(new Dimension(200,38));
-        dugme.setPreferredSize(new Dimension(188,38));
+        dugme.setBorder(BorderFactory.createEmptyBorder(6,13,6,6));
+        dugme.setMaximumSize(new Dimension(200,36));
+        dugme.setPreferredSize(new Dimension(196,36));
         dugme.setHorizontalAlignment(SwingConstants.LEFT);
         menuDugmeleri.put(sayfa, dugme);
         dugme.addActionListener(olay -> {
@@ -195,7 +234,7 @@ public class UygulamaPenceresi extends JFrame {
             sayfaAc(sayfa);
         });
         menu.add(dugme);
-        menu.add(Box.createVerticalStrut(2));
+        menu.add(Box.createVerticalStrut(1));
     }
 
     private void uyariyiKonumlandir() {
@@ -219,6 +258,8 @@ public class UygulamaPenceresi extends JFrame {
             yaklasma.setText(yeni.getMesaj() + "    →");
             uyariyiKonumlandir();
             yaklasma.setVisible(true);
+            int x=yaklasma.getX();
+            Hareket.oynat(280,t->yaklasma.setLocation(x+(int)(yaklasma.getWidth()*(1-t)*(1-t)),24));
             gizle.restart();
         } else if (yaklasma.isVisible() && !sistem.yaklasmaGuncel(aktifHesap, gosterilenYaklasma)) {
             yaklasma.setVisible(false);
@@ -234,16 +275,54 @@ public class UygulamaPenceresi extends JFrame {
         menuDugmeleri.get("bildirimler").sayac(yeni);
     }
 
+    void bulutDurumu(String durum) {
+        setTitle("TK Kargo · " + aktifHesap.getRol().getBaslik() + " · " + durum);
+    }
+
+    void buluttanYenile(UygulamaVerisi yeni) {
+        var guncel = yeni.getHesapServisi().guncelHesap(aktifHesap);
+        if (guncel == null) {
+            dispose();
+            new GirisPenceresi(yeni,depo).setVisible(true);
+            return;
+        }
+        var ekran = new UygulamaPenceresi(yeni,depo,guncel);
+        if (eceyeOtomatikAta()) ekran.otomatikAtamaSec(true);
+        ekran.magaza.sepetSeciminiAl(magaza);
+        ekran.setBounds(getBounds());
+        ekran.setExtendedState(getExtendedState());
+        ekran.takipSec(seciliTakip,seciliTakipKodu);
+        ekran.saha.subeSec(saha.sube());
+        for (var pencere : getOwnedWindows()) {
+            if (pencere instanceof javax.swing.JDialog d && d.isShowing() && d.getContentPane() instanceof Operasyon3D eski) {
+                var ayri = new Operasyon3D(ekran);
+                ayri.gorunumuKopyala(eski);
+                ayri.ayriAc();
+                javax.swing.SwingUtilities.getWindowAncestor(ayri).setBounds(d.getBounds());
+            }
+        }
+        ekran.sayfaAc(acikSayfa);
+        if (icerik.getComponent(0) instanceof Operasyon3D eski &&
+            ekran.icerik.getComponent(0) instanceof Operasyon3D simdi) simdi.gorunumuKopyala(eski);
+        ekran.setAutoRequestFocus(isActive());
+        ekran.setVisible(true);
+        dispose();
+    }
+
     static void mobildenYenile(UygulamaVerisi veri) {
         javax.swing.SwingUtilities.invokeLater(() -> {
             for (var pencere : java.awt.Window.getWindows()) {
                 if (pencere instanceof UygulamaPenceresi ekran && ekran.veri == veri && ekran.isShowing()) {
                     ekran.sayaclariGuncelle();
-                    if (!java.util.Set.of("magaza", "profil", "destek", "operasyon", "canli").contains(ekran.acikSayfa))
+                    if (!java.util.Set.of("magaza", "profil", "destek", "operasyon", "canli", "merkez3d").contains(ekran.acikSayfa))
                         ekran.sayfaAc(ekran.acikSayfa);
                 }
             }
         });
+    }
+
+    void sepeteUcur(java.awt.Component kaynak,Urun urun){
+        Hareket.sepete(this,kaynak,menuDugmeleri.get("sepet"),urun);
     }
 
     void kaydet() {
@@ -251,14 +330,27 @@ public class UygulamaPenceresi extends JFrame {
         try {
             depo.kaydet(veri);
         } catch (IOException hata) {
-            JOptionPane.showMessageDialog(this,"Değişiklikler kaydedilemedi. " + hata.getMessage(),
-                "Kayıt hatası",JOptionPane.ERROR_MESSAGE);
+            Pencere.bilgi(this,"Değişiklikler kaydedilemedi. " + hata.getMessage(),"Kayıt hatası",JOptionPane.ERROR_MESSAGE);
         }
     }
 
     String acikSayfa() { return acikSayfa; }
 
     boolean geciciOturum() { return depo == null || SunumSaati.aktif(); }
+
+    boolean bulutYoneticisi() {
+        return !geciciOturum() && depo.bulut != null && aktifHesap.getRol() == HesapRolu.YONETICI;
+    }
+
+    boolean eceyeOtomatikAta() {
+        return bulutYoneticisi() && eceyeOtomatikAta;
+    }
+
+    void otomatikAtamaSec(boolean acik) {
+        if (!bulutYoneticisi()) return;
+        eceyeOtomatikAta = acik;
+        personel.atamaUyarisi = acik ? veri.eceyeHazirla(aktifHesap) : "";
+    }
 
     void depoAc(Sube sube) {
         saha.subeSec(sube);
@@ -267,6 +359,10 @@ public class UygulamaPenceresi extends JFrame {
 
     void adresGuncelle(String eski, String yeni) {
         magaza.adresGuncelle(eski, yeni);
+    }
+
+    void iadeFormu(java.util.List<IadeSecimi> secimler) {
+        magaza.iadeFormu(secimler);
     }
 
     String takipNo() { return seciliTakip; }
@@ -288,6 +384,7 @@ public class UygulamaPenceresi extends JFrame {
         sayaclariGuncelle();
         kaydet();
         if (sayfa.equals("cikis")) {
+            if (!Pencere.onay(this,aktifHesap.getAd()+" hesabının oturumu kapatılacak.","Çıkış yapılsın mı?","Çıkış yap")) return;
             new GirisPenceresi(veri, depo).setVisible(true);
             dispose();
             return;
@@ -297,20 +394,32 @@ public class UygulamaPenceresi extends JFrame {
         if (!sayfa.equals("takip")) {
             takipSec("", "");
         }
+        if(!sayfa.equals(acikSayfa)) Hareket.oynat(190,t->{
+            kayma=(int)(14*(1-t)*(1-t));
+            icerik.repaint();
+        });
         acikSayfa = sayfa;
         if ("bildirimler".equals(sayfa)) yaklasma.setVisible(false);
         icerik.removeAll();
         icerik.add(sayfaOlustur(sayfa), BorderLayout.CENTER);
+        Tema.uygula(getContentPane());
         icerik.revalidate();
         icerik.repaint();
     }
 
     private void menuyuGuncelle(String sayfa) {
+        kimligiGuncelle();
+        if (aktifHesap.getRol() == HesapRolu.MUSTERI) {
+            var cuzdan = menuDugmeleri.get("cuzdan");
+            String tutar = hesap.para(aktifHesap.getBakiye());
+            cuzdan.setText("Cüzdan   ·   " + tutar);
+            cuzdan.setToolTipText("Cüzdanım  ·  " + tutar);
+        }
         for (Map.Entry<String, ModernDugme> kayit : menuDugmeleri.entrySet()) {
             boolean secili = kayit.getKey().equals(sayfa);
             kayit.getValue().setFont(ArayuzStili.yazi(14,secili ? Font.BOLD : Font.PLAIN));
-            kayit.getValue().renkleriAyarla(secili ? ArayuzStili.SECILI : new Color(0,true),
-                secili ? LACIVERT : ArayuzStili.MENU);
+            kayit.getValue().renkleriAyarla(secili ? ArayuzStili.AKTIF : new Color(0,true),
+                secili ? Color.WHITE : ArayuzStili.MENU);
         }
     }
 
@@ -333,8 +442,9 @@ public class UygulamaPenceresi extends JFrame {
             case "depo" -> saha.depoSayfasi();
             case "kurye" -> saha.kuryeSayfasi();
             case "operasyon" -> operasyonSayfasi();
+            case "merkez3d" -> new Operasyon3D(this);
             case "canli" -> {
-                var ekran=saha.sayfaIskeleti("Canlı operasyon haritası","Örnek akışta 6 saniye = 15 dakika    ·    Aracı izlemek için üzerine tıklayın.");
+                var ekran=saha.sayfaIskeleti("Canlı operasyon haritası","Aracı izlemek için haritada seçin. Örnek akışta 6 sn = 15 dk.");
                 ekran.add(new CanliHarita(veri,aktifHesap));
                 yield ekran;
             }
@@ -345,7 +455,8 @@ public class UygulamaPenceresi extends JFrame {
     }
 
     private JPanel operasyonSayfasi(){
-        var sayfa=saha.sayfaIskeleti("Operasyon","İşlem grubunu ve yapmak istediğiniz işlemi seçin.");
+        String baslik = aktifHesap.getRol() == HesapRolu.MUSTERI ? "Kargo işlemleri" : "Operasyon";
+        var sayfa=saha.sayfaIskeleti(baslik,"İşlem grubunu ve yapmak istediğiniz işlemi seçin.");
         sayfa.add(new OperasyonPaneli(()->new OperasyonMenu(veri,aktifHesap,depo),geri->{
             if(geri!=null){
                 dispose();

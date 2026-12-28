@@ -15,8 +15,22 @@ final class HaritaZemini {
     private final javax.swing.Timer bekle;
     private final JComponent panel;
     private boolean kapali;
+    private final boolean gece;
 
-    HaritaZemini(JComponent panel){
+    private BufferedImage geceRenkleri(BufferedImage kaynak) {
+        int[] p = kaynak.getRGB(0,0,256,256,null,0,256);
+        for (int i=0;i<p.length;i++) {
+            int gri = ((p[i]>>16 & 255) + (p[i]>>8 & 255)*2 + (p[i]&255))/4;
+            int ton = (255-gri)*3/4;
+            p[i] = (14+ton/2)<<16 | (32+ton*3/4)<<8 | (51+ton);
+        }
+        var resim = new BufferedImage(256,256,BufferedImage.TYPE_INT_RGB);
+        resim.setRGB(0,0,256,256,p,0,256);
+        return resim;
+    }
+
+    HaritaZemini(JComponent panel,boolean gece){
+        this.gece=gece;
         this.panel=panel;
         bekle=new javax.swing.Timer(170,e->yukle());
         bekle.setRepeats(false);
@@ -38,10 +52,10 @@ final class HaritaZemini {
             if(resimler.containsKey(k)||eksik.getOrDefault(k,0L)>System.currentTimeMillis()||!yuklenen.add(k)) continue;
             calisan.submit(()->{
                 BufferedImage resim=null;
-                try{resim=HaritaPaneli.parcaGetir(k.z,k.x,k.y);}
+                try{resim=HaritaParcasi.getir(k.z,k.x,k.y);}
                 catch(InterruptedException e){Thread.currentThread().interrupt();return;}
                 catch(IOException|IllegalArgumentException e){ /* Görünen alanda tekrar denenecek. */ }
-                var sonuc=resim;
+                var sonuc=gece && resim!=null ? geceRenkleri(resim) : resim;
                 SwingUtilities.invokeLater(()->{
                     if(kapali) return;
                     yuklenen.remove(k);

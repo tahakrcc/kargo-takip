@@ -1,8 +1,6 @@
 import java.util.ArrayList;
 import java.util.List;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.time.Duration;
 
 public class Kargo implements java.io.Serializable {
     private static final long serialVersionUID = 1L;
@@ -11,6 +9,7 @@ public class Kargo implements java.io.Serializable {
     private Alici alici;
     private final String icerik;
     private final String teslimKodu;
+    private transient String teslimQr;
     private final String takipKodu;
     private final double agirlikKg;
     private Paket paket;
@@ -25,6 +24,23 @@ public class Kargo implements java.io.Serializable {
     private int konumSirasi;
     private TeslimatTercihi teslimatTercihi = TeslimatTercihi.ADRESE;
     private LocalDateTime subeyeVaris;
+    private int dolapGoz;
+    private long kapakZamani;
+    int dolapGoz(){return dolapGoz;}
+    long kapakZamani(){return kapakZamani;}
+    void dolapSec(int goz){dolapGoz=goz;}
+    void kapakAc(){kapakZamani=System.currentTimeMillis();}
+
+    void dolabaBirak(String yapan){
+        if(!zimmetli() || teslimatBasarisiz) throw new IllegalStateException("Aktif zimmet gerekli.");
+        kurye=null;
+        teslimQr=null;
+        randevu=null;
+        teslimatTercihi=TeslimatTercihi.SUBEDEN;
+        subeyeVaris=SunumSaati.simdi();
+        zimmetKaydet("Dolaba bırakıldı",yapan);
+        notEkle("Kargo şube dolabında üç gün bekleyecek.");
+    }
     private LocalDateTime randevu;
     private LocalDateTime hedef;
 
@@ -57,36 +73,55 @@ public class Kargo implements java.io.Serializable {
     }
 
     public Paket getPaket() { return paket == null ? Paket.standart() : paket; }
-
     public Sube cikisSubesi() { return cikis == null ? Sube.MERKEZ : cikis; }
     public List<Zimmet> zimmetler() { return List.copyOf(zimmetler); }
+    public Sube varisSubesi() { return yonlendirme!=null ? yonlendirme : Sube.adresten(alici.getAdres()); }
+    public boolean magazaTeslimiBekliyor() { return magazaTeslimiBekliyor; }
+    public Kurye getKurye() { return kurye; }
+    public int getPuan() { return puan; }
+    public String getYorum() { return yorum == null ? "" : yorum; }
+    public String getTakipNumarasi() { return takipNumarasi; }
+    public Gonderici getGonderici() { return gonderici; }
+    public Alici getAlici() { return alici; }
+    public String getIcerik() { return icerik; }
+    String getTeslimKodu() { return teslimKodu; }
+    String getTakipKodu() { return takipKodu; }
+    public double getAgirlikKg() { return agirlikKg; }
+    public int getUcret() { return ucret; }
+    public KargoDurumu getDurum() { return durum; }
+    public TeslimatTercihi getTeslimatTercihi() { return teslimatTercihi; }
+    public int getKonumSirasi() { return konumSirasi; }
+    public List<KargoHareketi> getHareketler() { return List.copyOf(hareketler); }
+    public boolean teslimatBasarisizMi() { return teslimatBasarisiz; }
+    public int getTeslimatDenemesi() { return teslimatDenemesi; }
+    public String getTeslimAlan() { return teslimAlan; }
 
     public boolean zimmetli() {
         return durum == KargoDurumu.DAGITIMDA && teslimatTercihi == TeslimatTercihi.ADRESE && kurye != null;
+    }
+
+    // Aynı dağıtım denemesinde masaüstü ve telefon aynı QR'ı gösterir.
+    String teslimQr(Hesap aliciHesabi) {
+        if (dolapGoz>0 || aliciHesabi.getRol() != HesapRolu.MUSTERI || !alici.getTelefon().equals(aliciHesabi.getTelefon())
+                || !zimmetli() || teslimatBasarisiz) return null;
+        if (teslimQr == null)
+            teslimQr = "teslim/" + takipNumarasi + "/" + java.util.UUID.randomUUID().toString().replace("-", "");
+        return teslimQr;
+    }
+
+    String kuryeKodu(String giris) {
+        if (giris == null || giris.matches("[0-9]{4}")) return giris;
+        if (giris.equals(teslimQr) && zimmetli() && !teslimatBasarisiz) return teslimKodu;
+        throw new IllegalArgumentException("Bu paketin teslimat QR kodunu okutun veya dört haneli kodu girin.");
     }
 
     public boolean atanabilir() {
         return !kapandiMi() && !iadedeMi() && !zimmetli() && teslimatTercihi == TeslimatTercihi.ADRESE;
     }
 
-    public String kuryeDurumu() {
-        if (teslimatBasarisiz) return teslimatDenemesi >= 2 ? "Şubeye geri götür" : "Teslim edilemedi";
-        if (zimmetli()) return "Zimmetimde";
-        return durum == KargoDurumu.VARIS_SUBESINDE ? "Teslim almaya hazır" : getGorunenDurum();
-    }
-
-    public String sorumlu() {
-        if (kapandiMi()) return getGorunenDurum();
-        if (iadedeMi()) return "Göndericiye dönüyor";
-        if (teslimatTercihi == TeslimatTercihi.SUBEDEN) return varisSubesi().konum().getAd();
-        if (kurye == null) return "Kurye bekliyor";
-        return kurye.ad() + (zimmetli() ? " · Zimmetli" : " · Atandı");
-    }
-
-    public String depoOzeti() {
-        return takipNumarasi + "  ·  " + getGorunenDurum() + "  ·  " + cikisSubesi() + " → " + varisSubesi()
-            + (kurye == null ? "" : "  ·  " + kurye.ad());
-    }
+    public String kuryeDurumu() { return KargoMetni.kuryeDurumu(this); }
+    public String sorumlu() { return KargoMetni.sorumlu(this); }
+    public String depoOzeti() { return KargoMetni.depoOzeti(this); }
 
     public Sube depoSubesi() {
         if (durum == KargoDurumu.KABUL_EDILDI) return cikisSubesi();
@@ -106,10 +141,20 @@ public class Kargo implements java.io.Serializable {
         zimmetler.add(new Zimmet(SunumSaati.simdi(),sube,kurye,islem,yapan));
     }
 
+    void evdenIadeAl(Kurye secilen, String adres) {
+        if (durum != KargoDurumu.HAZIRLANIYOR) throw new IllegalStateException("Paket zaten alındı.");
+        kurye = secilen;
+        durum = KargoDurumu.DAGITIMDA;
+        konumSirasi = 3;
+        zimmetKaydet("QR ile evden alındı", kurye.ad());
+        hareketler.add(new KargoHareketi(durum,adres,"İade paketi mağazaya götürülüyor."));
+    }
+
     void zimmetAl(Kurye secilen, String yapan) {
         if (durum != KargoDurumu.VARIS_SUBESINDE || kurye == null || !kurye.equals(secilen)
                 || teslimatTercihi != TeslimatTercihi.ADRESE)
             throw new IllegalStateException("Atanmış paket varış deposunda olmalı.");
+        teslimQr = null;
         durum = KargoDurumu.DAGITIMDA;
         sonYaklasma = null;
         zimmetKaydet("Depodan teslim alındı",yapan);
@@ -149,9 +194,6 @@ public class Kargo implements java.io.Serializable {
         }
     }
 
-    public Sube varisSubesi() { return yonlendirme!=null ? yonlendirme : Sube.adresten(alici.getAdres()); }
-    public boolean magazaTeslimiBekliyor() { return magazaTeslimiBekliyor; }
-
     Bildirim yaklasmaBildirimi(int onceki) {
         if (onceki != 0 && onceki != 3) return null;
         if (sonYaklasma != null && sonYaklasma.oncekiTeslimat() <= onceki) return null;
@@ -169,9 +211,6 @@ public class Kargo implements java.io.Serializable {
         hedef = paket.tur().varis(tarih == null ? hareketler.getFirst().getZamanDegeri() : tarih);
     }
 
-    public Kurye getKurye() { return kurye; }
-    public int getPuan() { return puan; }
-    public String getYorum() { return yorum == null ? "" : yorum; }
     public boolean kapandiMi() { return durum==KargoDurumu.TAZMIN || durum == KargoDurumu.TESLIM_EDILDI || durum == KargoDurumu.IPTAL || durum == KargoDurumu.IADE_EDILDI; }
 
     void kuryeAta(Kurye kurye) {
@@ -215,63 +254,26 @@ public class Kargo implements java.io.Serializable {
         hareketler.add(new KargoHareketi(durum, hareketler.getLast().getKonum(), "Randevu · " + getTahminiTeslimat()));
     }
 
+    boolean gecikti(LocalDateTime simdi) {
+        return !kapandiMi() && !magazaTeslimiBekliyor && subeyeVaris == null && simdi.isAfter(sonSaat());
+    }
+
     boolean gecikmeVar(LocalDateTime simdi) {
-        if (kapandiMi() || magazaTeslimiBekliyor || subeyeVaris != null || gecikmeBildirildi || !simdi.isAfter(sonSaat())) return false;
+        if (gecikmeBildirildi || !gecikti(simdi)) return false;
         gecikmeBildirildi = true;
         return true;
     }
 
     public String kalanSure() {
         if (kapandiMi() || magazaTeslimiBekliyor || subeyeVaris != null || teslimatBasarisiz) return getTahminiTeslimat();
-        long saniye = Duration.between(SunumSaati.simdi(), sonSaat()).getSeconds();
-        if (saniye < 0) return "Teslimat gecikti";
-        return String.format("%02d:%02d:%02d kaldı", saniye / 3600, saniye / 60 % 60, saniye % 60);
-    }
-
-    public String getTakipNumarasi() {
-        return takipNumarasi;
-    }
-
-    public Gonderici getGonderici() {
-        return gonderici;
-    }
-
-    public Alici getAlici() {
-        return alici;
-    }
-
-    public String getIcerik() {
-        return icerik;
-    }
-
-    String getTeslimKodu() {
-        return teslimKodu;
-    }
-
-    String getTakipKodu() {
-        return takipKodu;
-    }
-
-    public double getAgirlikKg() {
-        return agirlikKg;
-    }
-
-    public int getUcret() {
-        return ucret;
-    }
-
-    public KargoDurumu getDurum() {
-        return durum;
+        return KargoMetni.kalanSure(sonSaat());
     }
 
     public String getGorunenDurum() {
         if (magazaTeslimiBekliyor) return "Mağaza teslimi bekliyor";
+        if(dolapGoz>0 && durum==KargoDurumu.DAGITIMDA) return zimmetli()?"Dolaba gidiyor":"Dolapta bekliyor";
         if (durum == KargoDurumu.DAGITIMDA && teslimatTercihi == TeslimatTercihi.SUBEDEN) return "Şubede bekliyor";
         return teslimatBasarisiz ? "Teslim edilemedi" : durum.getBaslik();
-    }
-
-    public TeslimatTercihi getTeslimatTercihi() {
-        return teslimatTercihi;
     }
 
     void teslimatTercihiDegistir(TeslimatTercihi tercih, String konum) {
@@ -296,36 +298,12 @@ public class Kargo implements java.io.Serializable {
     public String getSubeBeklemeBilgisi() {
         if (teslimatTercihi != TeslimatTercihi.SUBEDEN || subeyeVaris == null
                 || durum != KargoDurumu.DAGITIMDA) return "";
-        LocalDateTime son = subeyeVaris.plusDays(3);
-        Duration kalan = Duration.between(SunumSaati.simdi(), son);
-        if (kalan.isNegative() || kalan.isZero()) return "Bekleme süresi doldu";
-        long gun = Math.max(1,(kalan.toSeconds() + 86399) / 86400);
-        return gun + " gün kaldı · Son alım: " + son.format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"));
+        return KargoMetni.subeBekleme(subeyeVaris.plusDays(3));
     }
 
     public String getTeslimZamani() {
         if (durum != KargoDurumu.TESLIM_EDILDI) return "";
-        return hareketler.get(hareketler.size() - 1).getZaman();
-    }
-
-    public int getKonumSirasi() {
-        return konumSirasi;
-    }
-
-    public List<KargoHareketi> getHareketler() {
-        return List.copyOf(hareketler);
-    }
-
-    public boolean teslimatBasarisizMi() {
-        return teslimatBasarisiz;
-    }
-
-    public int getTeslimatDenemesi() {
-        return teslimatDenemesi;
-    }
-
-    public String getTeslimAlan() {
-        return teslimAlan;
+        return hareketler.getLast().getZaman();
     }
 
     public String getTahminiTeslimat() {
@@ -335,9 +313,7 @@ public class Kargo implements java.io.Serializable {
         if (subeyeVaris != null) return "Şubeden alınmayı bekliyor";
         if (teslimatBasarisiz) return teslimatDenemesi >= 2 ? "Şubeye dönüş bekleniyor" : "Yeniden dağıtım bekleniyor";
         if (durum == KargoDurumu.IPTAL) return "İptal edildi";
-        DateTimeFormatter bicim = DateTimeFormatter.ofPattern("dd.MM HH:mm");
-        if (randevu == null) return sonSaat().format(bicim);
-        return randevu.format(bicim) + " – " + sonSaat().format(DateTimeFormatter.ofPattern("HH:mm"));
+        return KargoMetni.teslimatSaati(randevu, sonSaat());
     }
 
     void teslimEdilemedi(String neden, String konum) {
@@ -350,6 +326,7 @@ public class Kargo implements java.io.Serializable {
         if (neden == null || neden.codePoints().filter(Character::isLetter).count() < 5) {
             throw new IllegalArgumentException("Teslim edilememe nedenini en az 5 harfle yazın.");
         }
+        teslimQr = null;
         teslimatDenemesi++;
         teslimatBasarisiz = true;
         hareketler.add(new KargoHareketi(durum, konum, "Teslim edilemedi: " + neden.trim()));
@@ -375,6 +352,7 @@ public class Kargo implements java.io.Serializable {
         ilerlemeyiKontrolEt();
         if (durum == KargoDurumu.DAGITIMDA) teslimatiKontrolEt(girilenKod, teslimAlan);
 
+        teslimQr = null;
         durum = durum.sonraki();
         if (durum == KargoDurumu.VARIS_SUBESINDE && teslimatTercihi == TeslimatTercihi.SUBEDEN) {
             durum = KargoDurumu.DAGITIMDA;

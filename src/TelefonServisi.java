@@ -27,6 +27,8 @@ final class TelefonServisi {
     }
 
     private static List<TelefonBildirimi> oku(Path kayit) throws IOException {
+        if (Veritabani.etkin() && kayit.getFileName().toString().equals("postgres.dat"))
+            return Veritabani.bildirimler();
         return new VeriDeposu(kayit).yukle().telefonKuyrugu();
     }
 

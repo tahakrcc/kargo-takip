@@ -1,6 +1,9 @@
 package tk.kargo;
 
-import android.app.Activity;
+import com.journeyapps.barcodescanner.ScanOptions;
+import com.journeyapps.barcodescanner.ScanContract;
+import androidx.activity.ComponentActivity;
+import androidx.activity.result.ActivityResultLauncher;
 import android.os.Bundle;
 import android.webkit.*;
 import android.widget.FrameLayout;
@@ -10,13 +13,20 @@ import org.json.JSONObject;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 
-public class AnaEkran extends Activity {
+public class AnaEkran extends ComponentActivity {
     private final ExecutorService ag = Executors.newSingleThreadExecutor();
     private WebView ekran;
+    private KuryeGps gps;
+    private final ActivityResultLauncher<ScanOptions> tarama =
+        registerForActivityResult(new ScanContract(), sonuc -> {
+            String kod = sonuc.getContents();
+            ekran.evaluateJavascript("qrOkundu(" + JSONObject.quote(kod == null ? "" : kod) + ")", null);
+        });
 
     @Override protected void onCreate(Bundle durum) {
         super.onCreate(durum);
         ekran = new WebView(this);
+        gps = new KuryeGps(this, ekran);
         FrameLayout alan = new FrameLayout(this);
         alan.addView(ekran);
         setContentView(alan);
@@ -45,6 +55,25 @@ public class AnaEkran extends Activity {
     }
 
     public class Kopru {
+        @JavascriptInterface public void konum(boolean acik) {
+            runOnUiThread(() -> gps.paylas(acik));
+        }
+
+        @JavascriptInterface public int tema() {
+            return getPreferences(MODE_PRIVATE).getInt("tema",0);
+        }
+        @JavascriptInterface public void temaSec(int secim) {
+            if (secim>=0 && secim<=2) getPreferences(MODE_PRIVATE).edit().putInt("tema",secim).apply();
+        }
+
+        @JavascriptInterface public void tara() {
+            runOnUiThread(() -> tarama.launch(new ScanOptions()
+                .setCaptureActivity(TaramaEkrani.class)
+                .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                .setOrientationLocked(false).setBeepEnabled(false)
+                .setPrompt("TK Kargo QR kodunu okutun")));
+        }
+
         @JavascriptInterface public void gonder(String ip, String iz, String form) {
             ag.execute(() -> {
                 String cevap;
@@ -63,6 +92,11 @@ public class AnaEkran extends Activity {
         ekran.evaluateJavascript("geri()", sonuc -> {
             if ("false".equals(sonuc)) moveTaskToBack(true);
         });
+    }
+
+    @Override protected void onStop() {
+        gps.kapat();
+        super.onStop();
     }
 
     @Override protected void onDestroy() {

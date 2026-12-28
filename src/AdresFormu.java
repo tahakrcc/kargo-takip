@@ -24,7 +24,7 @@ final class AdresFormu {
         form.ekle("Varış şubesi",sube);
         mahalle = form.metin("Mahalle", a == null ? "" : a.mahalle());
         sokak = form.metin("Sokak veya cadde", a == null ? "" : a.sokak());
-        bina = form.metin("Bina numarası", a == null ? "" : a.bina());
+        bina = form.metin("Bina adı veya no", a == null ? "" : a.bina());
         daire = form.metin("Daire (varsa)", a == null ? "" : a.daire());
     }
 
@@ -35,7 +35,7 @@ final class AdresFormu {
                 return new Adres(adres.mahalle.getText(), adres.sokak.getText(),
                     adres.bina.getText(), adres.daire.getText()).subeIle(secilen(adres.sube));
             } catch (IllegalArgumentException hata) {
-                JOptionPane.showMessageDialog(ust, hata.getMessage());
+                Pencere.uyari(ust,hata.getMessage());
             }
         }
         return null;
@@ -47,14 +47,12 @@ final class AdresFormu {
         h.getAdresler().stream().filter(Adres::gecerli).forEach(adresler::add);
         if (!adresler.isEmpty()) {
             adresler.add("+ Yeni adres");
-            Object secim = JOptionPane.showInputDialog(ust, "Teslimat adresinizi seçin", "Adreslerim",
-                JOptionPane.PLAIN_MESSAGE, null, adresler.toArray(), adresler.getFirst());
+            Object secim = Pencere.sec(ust,"Teslimat adresinizi seçin","Adreslerim",adresler.toArray(),adresler.getFirst(),"Adresi seç");
             if (secim == null) return null;
             if (!secim.equals("+ Yeni adres")) return secim.toString();
         }
         String yeni = sor(ust, "");
-        if (yeni != null && JOptionPane.showConfirmDialog(ust, "Bu adresi adres defterinize ekleyelim mi?",
-                "Adreslerim", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) h.adresEkle(yeni);
+        if (yeni != null && Pencere.onay(ust,"Bu adresi adres defterinize ekleyelim mi?","Adreslerim","Adresi kaydet")) h.adresEkle(yeni);
         return yeni;
     }
 }

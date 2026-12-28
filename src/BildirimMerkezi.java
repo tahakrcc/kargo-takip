@@ -59,6 +59,16 @@ final class BildirimMerkezi {
         for (Bildirim bildirim : bildirimleriGetir(hesap)) bildirim.okunduIsaretle();
     }
 
+    void kargoKaydiBildir(Kargo kargo) {
+        String mesaj = kargo.getTakipNumarasi() + " oluşturuldu. Takip bağlantısı: "
+            + new TakipBaglantisi().olustur(kargo.getTakipNumarasi())
+            + ". Doğrulama kodu: " + kargo.getTakipKodu();
+        bildirimler.add(new Bildirim(kargo.getAlici().getTelefon(), mesaj + ". Teslimat kodu: " + kargo.getTeslimKodu()));
+        if (!kargo.getGonderici().getTelefon().equals(kargo.getAlici().getTelefon())) {
+            bildirimler.add(new Bildirim(kargo.getGonderici().getTelefon(), mesaj));
+        }
+    }
+
     void kargoBildir(Kargo kargo, String mesaj) {
         String tamMesaj = kargo.getTakipNumarasi() + ": " + mesaj;
         bildirimler.add(new Bildirim(kargo.getAlici().getTelefon(), tamMesaj));

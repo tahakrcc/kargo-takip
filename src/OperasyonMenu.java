@@ -90,6 +90,7 @@ final class OperasyonMenu {
     }
     private String rota(Kurye k){
         StringBuilder b=new StringBuilder(k+"\n"+s.filo().arac(k)+"\n");
+        b.append(RotaPlani.ozet(s,k)).append(" (tahmini)\n");
         int i=0;
         for(Kargo t:s.sim().duraklar(k)){
             b.append(++i+". "+t.getTakipNumarasi()+" · "+t.getAlici().getAdres()+" · "+s.dagitim().sira(t)+"\n");
@@ -98,6 +99,7 @@ final class OperasyonMenu {
         return b.toString();
     }
     private void kurye(){
+        ekle("Teslimat","Dolaba yerleştir",v->{s.dagitim().birak(h,v[0],v[1]);return "Paket dolaba yerleştirildi.";},no,"Paket etiketi");
         oku("Teslimat","Rotam ve tahsilatım",v->rota(h.getKurye())+"\nKasaya teslim edilecek "+s.kasa().borc(h.getKurye())+" TL");
         sohbet();
         ekle("Teslimat","İmza ve fotoğraf ekle",v->{s.belge().ekle(h,v[0],v[1],v[2],v[3]);return "Belge eklendi. Görevlerim ekranından kodla teslimi tamamlayın.";},
@@ -144,6 +146,7 @@ final class OperasyonMenu {
     String filo(){
         StringBuilder z=new StringBuilder();
         for(Kurye k:s.yonetim().ekip(h)){
+            if (!z.isEmpty()) z.append("\n");
             z.append(k+"\n"+s.mesai().plan(k)+" · "+s.filo().arac(k)+"\n");
             for(Kargo t:s.filo().yuk(k)) z.append("    "+t.depoOzeti()+"\n");
         }

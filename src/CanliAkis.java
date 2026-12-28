@@ -21,6 +21,15 @@ final class CanliAkis {
     private boolean durdu;
 
     CanliAkis(KargoSistemi s){this.s=s;sim=s.sim();}
+    SunumHatti sunum=new SunumHatti();
+    final KuryeKonumlari gps = new KuryeKonumlari();
+    final Map<Kurye,String> secilenPaket=new HashMap<>();
+    void paketleriAl(String veri){
+        secilenPaket.clear();
+        var nos=Arrays.asList(veri.split(","));
+        for(var k:s.kargolariGetir()) if(k.zimmetli() && nos.contains(k.getTakipNumarasi()))
+            secilenPaket.put(k.getKurye(),k.getTakipNumarasi());
+    }
     private boolean mobil;
 
     void mobilBaglanti(boolean acik) {
@@ -28,7 +37,10 @@ final class CanliAkis {
         if (acik) {
             saatiBaslat();
             yenile();
-        } else bosKontrol();
+        } else {
+            gps.temizle();
+            bosKontrol();
+        }
     }
 
     private void saatiBaslat() {
@@ -80,8 +92,7 @@ final class CanliAkis {
             if(zamanEkle(saniye)) ciz();
         } catch (IllegalStateException | IllegalArgumentException hata) {
             duraklat();
-            javax.swing.JOptionPane.showMessageDialog(ekranlar.stream().findFirst().orElse(null),hata.getMessage(),
-                "Simülasyon duraklatıldı",javax.swing.JOptionPane.WARNING_MESSAGE);
+            Pencere.bilgi(ekranlar.stream().findFirst().orElse(null),hata.getMessage(),"Simülasyon duraklatıldı",javax.swing.JOptionPane.WARNING_MESSAGE);
         }
     }
     boolean zamanEkle(double saniye){
@@ -107,12 +118,50 @@ final class CanliAkis {
         }
         return degisti;
     }
+    void devir(CanliAkis eski) {
+        sunum=eski.sunum;
+        gps.devir(eski.gps);
+        secilenPaket.putAll(eski.secilenPaket);
+        ilerleme.putAll(eski.ilerleme);
+    }
+
+    String aracKonumlari() {
+        var konumlar = new StringBuilder();
+        for (var t : seferler) if (t.aktif && !sim.ornekMi(t.k) && konumlar.length()<4000)
+            konumlar.append(t.k.getTakipNumarasi()).append('=').append(oran(t)).append(';');
+        return konumlar.toString();
+    }
+
+    void aracKonumlariniAl(String konumlar) {
+        if (konumlar.isEmpty()) return;
+        var gelen = new HashMap<String,Double>();
+        for (var satir : konumlar.split(";")) {
+            var cift = satir.split("=");
+            if (cift.length==2) gelen.put(cift[0],Double.parseDouble(cift[1]));
+        }
+        for (var t : seferler) {
+            String no = t.k.getTakipNumarasi();
+            if (t.aktif && gelen.containsKey(no))
+                ilerleme.put(new Etap(no,t.k.getDurum(),t.hat),gelen.get(no));
+        }
+    }
+
     double oran(Sefer t){
         if(!t.aktif) return 0;
         if(sim.ornekMi(t.k)) return sim.oran(t.k,t.bekliyor?0:ara);
         return ilerleme.getOrDefault(new Etap(t.k.getTakipNumarasi(),t.k.getDurum(),t.hat),0.0);
     }
+    Konum telefonKonumu(Sefer t) {
+        if (t == null || !t.aktif() || !t.k().zimmetli()) return null;
+        return gps.bul(t.k().getKurye(), System.currentTimeMillis());
+    }
+
     Point2D.Double konum(Sefer t){
+        Konum telefon = telefonKonumu(t);
+        if (telefon != null) {
+            var nokta = new YolRotasi.Nokta(telefon);
+            return new Point2D.Double(nokta.x(), nokta.y());
+        }
         var r=yollar.bul(t.hat);
         if(r==null) return new Point2D.Double(t.hat.bas().x(),t.hat.bas().y());
         return r.konum(oran(t));
@@ -127,7 +176,7 @@ final class CanliAkis {
     VarisTahmini tahmin(Kargo hedef){
         if(!hedef.zimmetli() || hedef.teslimatBasarisizMi()) return null;
         var kurye=hedef.getKurye();
-        var plan=ekranlar.isEmpty()?dagitimSeferleri(kurye):seferler;
+        var plan=ekranlar.isEmpty() && !mobil?dagitimSeferleri(kurye):seferler;
         int onceki=0;
         double dakika=0;
         boolean bekliyor=false;
@@ -135,7 +184,13 @@ final class CanliAkis {
             if(!t.k.zimmetli() || !kurye.equals(t.k.getKurye()) || t.k.teslimatBasarisizMi()) continue;
             bekliyor|=t.bekliyor;
             boolean kendi=t.k==hedef;
-            if(sim.ornekMi(t.k)) dakika+=sim.durakDakikasi(t.k,t.aktif?ara:0,!kendi);
+            Konum telefon = telefonKonumu(t);
+            if (telefon != null) {
+                // 20 km/sa ortalama şehir içi hız, sonraki duraklar için 3 dakika işlem süresi.
+                double km = Dagitim.km(telefon, s.getRota(t.k()).getLast());
+                dakika += km < 0.05 ? 0 : km * 3;
+                if (!kendi) dakika += 3;
+            } else if(sim.ornekMi(t.k)) dakika+=sim.durakDakikasi(t.k,t.aktif?ara:0,!kendi);
             else dakika+=sim.sure(t.k)*(1-oran(t));
             if(kendi) return new VarisTahmini(onceki,bekliyor?null:(int)Math.ceil(dakika));
             onceki++;
@@ -155,9 +210,12 @@ final class CanliAkis {
         yollar.iste(secim);
     }
     private List<Sefer> dagitimSeferleri(Kurye kurye){
+        return etaplar(sim.duraklar(kurye));
+    }
+    List<Sefer> etaplar(List<Kargo> duraklar){
         var liste=new ArrayList<Sefer>();
         Kargo once=null;
-        for(var k:sim.duraklar(kurye)){
+        for(var k:duraklar){
             Konum bas=once==null?sim.cikis(k):once.varisSubesi().il().equals(k.varisSubesi().il())
                 ?s.getRota(once).getLast():k.varisSubesi().konum();
             var hat=new YolRotasi.Hat(bas,s.getRota(k).getLast());
@@ -168,7 +226,13 @@ final class CanliAkis {
     }
     void yenile(){
         var liste=new ArrayList<Sefer>();
-        for(var kurye:s.yonetim().kayitliEkip()) liste.addAll(dagitimSeferleri(kurye));
+        Set<Kurye> sahada = new HashSet<>();
+        for (var kurye : s.yonetim().kayitliEkip()) {
+            var rota = dagitimSeferleri(kurye);
+            if (!rota.isEmpty()) sahada.add(kurye);
+            liste.addAll(rota);
+        }
+        gps.ayikla(sahada, System.currentTimeMillis());
         for(var k:s.kargolariGetir()){
             if(k.getDurum()==KargoDurumu.TRANSFERDE || k.getDurum()==KargoDurumu.IADE_YOLUNDA){
                 var bas=k.cikisSubesi()==k.varisSubesi()?s.getRota(k).get(2):k.cikisSubesi().konum();

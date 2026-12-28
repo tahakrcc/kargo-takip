@@ -35,14 +35,16 @@ final class Dagitim implements java.io.Serializable {
         if(kurye==null) return List.of();
         for(Kargo k:s.kargolariGetir()) if(kurye.equals(k.getKurye()) && k.zimmetli() && !k.teslimatBasarisizMi()) kalan.add(k);
         if(kalan.isEmpty()) return List.of();
+        var noktalar=new HashMap<Kargo,Konum>();
+        for(var k:kalan) noktalar.put(k,s.getRota(k).getLast());
         Konum simdi=s.sim().cikis(kalan.getFirst());
         while(!kalan.isEmpty()) {
             final Konum merkez=simdi;
             var siradaki=kalan.stream().min(Comparator.comparing(Kargo::randevuBekliyor)
-                .thenComparingDouble(k->km(merkez,s.getRota(k).getLast()))).orElseThrow();
+                .thenComparingDouble(k->km(merkez,noktalar.get(k)))).orElseThrow();
             kalan.remove(siradaki);
             sonuc.add(siradaki);
-            simdi=s.getRota(siradaki).getLast();
+            simdi=noktalar.get(siradaki);
         }
         return List.copyOf(sonuc);
     }
@@ -90,15 +92,50 @@ final class Dagitim implements java.io.Serializable {
     void dolap(Hesap h,String no){
         Kargo k=alici(h,no);
         if(s.kasa().tutar(k)>0) throw new IllegalStateException("Tahsilatlı paket dolaba bırakılamaz.");
-        s.teslimatTercihiDegistir(h,no,k.getTakipKodu(),TeslimatTercihi.SUBEDEN);
+        s.olaylar().kontrol(k);
+        if(dolapta(k) || k.teslimatBasarisizMi()) throw new IllegalStateException("Dolap talebi uygun değil.");
+        if(s.sim().kriz.bekliyor(k)) throw new IllegalStateException("Önce krizi çözün.");
+        int goz=bosGoz(k,k.varisSubesi());
+        if(!k.zimmetli()) s.teslimatTercihiDegistir(h,no,k.getTakipKodu(),TeslimatTercihi.SUBEDEN);
+        k.dolapSec(goz);
         dolap.add(k.getTakipNumarasi());
         k.notEkle("Şube dolabından teslim seçildi.");
+        if(hazir(k)) yerlesti(k);
+        s.akis().yenile();
+    }
+    int bosGoz(Kargo k,Sube sube){
+        int ilk=Filo.hacim(k)<=3?1:Filo.hacim(k)<=10?5:9;
+        boolean[] dolu=new boolean[13];
+        for(var t:s.kargolariGetir()) if(t.varisSubesi()==sube && t!=k && !t.kapandiMi() && !t.iadedeMi())
+            dolu[t.dolapGoz()]=true;
+        for(int i=ilk;i<=12;i++) if(!dolu[i]) return i;
+        throw new IllegalStateException("Uygun dolap gözü kalmadı.");
+    }
+    boolean hazir(Kargo k){
+        return dolapta(k) && k.getDurum()==KargoDurumu.DAGITIMDA && !k.zimmetli() && !k.subeSuresiDoldu();
+    }
+    void birak(Hesap h,String no,String etiket){
+        Kargo k=s.gorevBul(h,etiket);
+        if(!k.getTakipNumarasi().equals(no) || !dolapta(k)) throw new IllegalArgumentException("Dolap talebine ait etiketi okutun.");
+        s.olaylar().kontrol(k);
+        s.filo().hareket(k);
+        s.raflar().yerKontrol(k.varisSubesi());
+        k.dolabaBirak(h.getAd());
+        s.temizle(k);
+        yerlesti(k);
+        s.yonetim().kaydet(h.getAd(),no+" · Dolaba bırakıldı");
+        s.akis().yenile();
+        s.yaklasmalariKontrolEt(h.getKurye());
+    }
+    void yerlesti(Kargo k){
+        k.kapakAc();
+        s.dolapBildir(k);
     }
     boolean dolapta(Kargo k){return dolap.contains(k.getTakipNumarasi());}
-    void dolapIptal(Kargo k){dolap.remove(k.getTakipNumarasi());}
+    void dolapIptal(Kargo k){k.dolapSec(0);dolap.remove(k.getTakipNumarasi());}
     void dolaptanAl(Hesap h,String no,String kod){
         Kargo k=alici(h,no);
-        if(!dolapta(k) || k.getDurum()!=KargoDurumu.DAGITIMDA || k.subeSuresiDoldu() || kod.isBlank())
+        if(!hazir(k) || kod==null || kod.isBlank())
             throw new IllegalStateException("Dolapta alınabilir paket yok veya kod eksik.");
         s.kargoIlerlet(new Gorevli("Kargo dolabı",h.getTelefon()),no,kod,h.getAd());
     }

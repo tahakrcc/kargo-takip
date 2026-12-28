@@ -28,8 +28,66 @@ class MobilIslemlerTest {
         sistem.kuryeAta(admin, "TK-1001", Kurye.ECE);
     }
 
+    @Test void siparisEceninTelefonunaBirKezDuserVeZimmetiKuryeAlir() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var oturum = giris("ece","kurye123");
+            var musteri = hesaplar.musteriBul("taha");
+            musteri.sepeteEkle(sistem.getUrunler().getFirst(),1);
+            var siparis = sistem.sepettenSiparisOlustur(musteri,
+                new Adres("Çınar","1234sokak","Bahçe Sitesi","15").toString());
+            assertThrows(IllegalArgumentException.class, () -> veri.eceyeHazirla(musteri));
+            assertEquals("",veri.eceyeHazirla(admin));
+            assertEquals("",veri.eceyeHazirla(admin));
+            String no = siparis.getTakipNumarasi();
+            var k = sistem.kargoBul(no);
+            var panel = istek(Map.of("islem","panel","oturum",oturum));
+            var liste = (java.util.List<?>)panel.get("liste");
+            assertEquals(1,liste.size());
+            var kart = (Map<?,?>)liste.getFirst();
+            assertEquals(no,kart.get("no"));
+            assertEquals("VARIS_SUBESINDE",kart.get("asama"));
+            assertEquals(false,kart.get("zimmet"));
+            assertTrue(sistem.gorevler(hesaplar.kuryeHesabi(Kurye.ALI)).isEmpty());
+            istek(Map.of("islem","zimmet","oturum",oturum,"no",no,"surum",MobilPanel.surum(k)));
+            assertTrue(k.zimmetli());
+            assertEquals(KargoDurumu.DAGITIMDA,k.getDurum());
+        });
+    }
+
+    @Test void eceMusaitDegilseSiparisOnayBekler() {
+        var musteri = hesaplar.musteriBul("taha");
+        musteri.sepeteEkle(sistem.getUrunler().getFirst(),1);
+        var siparis = sistem.sepettenSiparisOlustur(musteri,new Adres("Fırat","Çınar","11","5").toString());
+        sistem.mesai().ayarla(admin,Kurye.ECE,new Mesai.Plan(0,24,true,"İzinli"));
+        assertFalse(veri.eceyeHazirla(admin).isBlank());
+        assertEquals(SiparisDurumu.BEKLIYOR,siparis.getDurum());
+        assertNull(siparis.getTakipNumarasi());
+    }
+
     @AfterEach void durdur() throws Exception {
         SwingUtilities.invokeAndWait(() -> sistem.akis().mobilBaglanti(false));
+    }
+
+    @Test void mobilDolapVeEskiSiraKontrolu() throws Exception {
+        SwingUtilities.invokeAndWait(()->{
+            var ece=giris("ece","kurye123");
+            var musteri=giris("taha","fenerbahçe1907");
+            ata();
+            String no=kargo.getTakipNumarasi();
+            var al=Map.of("islem","zimmet","oturum",ece,"no",no,"surum",MobilPanel.surum(kargo));
+            istek(al);
+            assertThrows(IllegalStateException.class,()->istek(al));
+            istek(Map.of("islem","takip","oturum",musteri,"no",no,"kod",kargo.getTakipKodu()));
+            istek(Map.of("islem","dolap","oturum",musteri,"no",no));
+            var paket=(Map<?,?>)istek(Map.of("islem","panel","oturum",ece,"no",no)).get("detay");
+            assertTrue((int)paket.get("goz")>0);
+            assertFalse(paket.containsKey("kod"));
+            istek(Map.of("islem","birak","oturum",ece,"no",no,"etiket","takip/"+no));
+            var kart=(Map<?,?>)istek(Map.of("islem","panel","oturum",musteri,"no",no)).get("detay");
+            assertEquals(true,kart.get("hazir"));
+            istek(Map.of("islem","dolaptanAl","oturum",musteri,"no",no,"kod",kargo.getTeslimKodu()));
+            assertTrue(kargo.kapandiMi());
+        });
     }
 
     @Test void mobilGirisVeCikis() throws Exception {

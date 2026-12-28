@@ -8,6 +8,13 @@ public class HesapServisi implements java.io.Serializable {
 
     private boolean kuryeHesaplari;
 
+    List<Hesap> tumHesaplar() { return List.copyOf(hesaplar.values()); }
+
+    Hesap guncelHesap(Hesap eski) {
+        var simdi = hesaplar.get(eski.getKullaniciAdi());
+        return eski.ayniKimlik(simdi) ? simdi : null;
+    }
+
     private Object readResolve() {
         if (!kuryeHesaplari) ornekKuryeler();
         return this;
@@ -61,6 +68,8 @@ public class HesapServisi implements java.io.Serializable {
 
     public void ekipDuzenle(Hesap admin, KargoSistemi sistem, Kurye eski, Kurye yeni) {
         yoneticiKontrol(admin);
+        if (eski != null && sistem.getIadeler().stream().anyMatch(i -> i.gorevi(eski)))
+            throw new IllegalStateException("Önce evden iade alımını tamamlayın.");
         if(eski!=null && (sistem.kasa().borc(eski)>0 || sistem.alim().liste(admin).stream()
                 .anyMatch(t->eski.equals(t.kurye()) && t.takip().isEmpty())))
             throw new IllegalStateException("Önce tahsilat ve alım görevlerini kapatın.");

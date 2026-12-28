@@ -6,10 +6,10 @@ import java.util.HexFormat;
 
 // Masaüstüyle aynı nesneler kullanılır. Bütün işlemler Swing olay sırasına girer.
 final class MobilIslemler {
-    private final UygulamaVerisi veri;
+    private UygulamaVerisi veri;
     private final VeriDeposu depo;
-    private final KargoSistemi sistem;
-    private final MobilPanel panel;
+    private KargoSistemi sistem;
+    private MobilPanel panel;
     private final Map<String, Oturum> oturumlar = new HashMap<>();
     private final Map<String, Integer> hatalar = new HashMap<>();
     private long dakika;
@@ -17,7 +17,7 @@ final class MobilIslemler {
     final String eslesme = HexFormat.of().formatHex(rastgele.generateSeed(4));
 
     private static final class Oturum {
-        final Hesap hesap;
+        Hesap hesap;
         long son;
         String takip = "";
 
@@ -34,7 +34,25 @@ final class MobilIslemler {
         panel = new MobilPanel(sistem);
     }
 
+    void yenile(UygulamaVerisi yeni) {
+        var gps = sistem.akis().gps;
+        oturumlar.values().removeIf(o -> {
+            o.hesap = yeni.getHesapServisi().guncelHesap(o.hesap);
+            if (o.hesap == null) gps.durdur(o);
+            return o.hesap == null;
+        });
+        veri = yeni;
+        var sonraki = yeni.getKargoSistemi();
+        sonraki.akis().devir(sistem.akis());
+        sistem.akis().mobilBaglanti(false);
+        sistem = sonraki;
+        panel = new MobilPanel(sistem);
+    }
+
+    boolean degisti;
+
     Map<String, Object> yanit(Map<String, String> form, String adres) {
+        degisti = false;
         long simdi = System.currentTimeMillis();
         if (simdi / 60000 != dakika) {
             dakika = simdi / 60000;
@@ -45,6 +63,7 @@ final class MobilIslemler {
         String anahtar = form.getOrDefault("oturum", "");
         Oturum oturum = oturumlar.get(anahtar);
         if (islem.equals("cikis")) {
+            sistem.akis().gps.durdur(oturum);
             oturumlar.remove(anahtar);
             return Map.of("kapandi", true);
         }
@@ -71,6 +90,7 @@ final class MobilIslemler {
                 return Map.of("kapandi", true);
             }
             String no = form.getOrDefault("no", "");
+            if (islem.equals("panel")) konumKontrol(oturum, form, simdi);
             boolean yaz = false;
             if (islem.equals("takip")) {
                 String numara = new TakipBaglantisi().numara(no);
@@ -83,6 +103,8 @@ final class MobilIslemler {
                 no = "";
             }
 
+            if (yaz && hesap.getRol() == HesapRolu.KURYE && sistem.sim().duraklar(hesap.getKurye()).isEmpty())
+                sistem.akis().gps.durdur(oturum);
             sistem.akis().mobilBaglanti(true);
             int once = sistem.bildirimSayisi();
             sistem.bildirimleriKontrolEt(SunumSaati.simdi());
@@ -95,13 +117,21 @@ final class MobilIslemler {
                 if (!atandi) no = "";
             }
             var sonuc = panel.getir(hesap, no, oturum.takip);
+            var sunum=sistem.akis().sunum;
+            if(islem.equals("panel") && form.containsKey("ornekQr")){
+                if(hesap.getRol()!=HesapRolu.KURYE || !sunum.tara(form.get("ornekQr")))
+                    throw new IllegalArgumentException("Sunum QR kodu geçersiz veya süresi dolmuş.");
+                sonuc.put("uyari","Sunum · Örnek QR doğrulandı.");
+            }
+            if(!sunum.kod().isEmpty()) sonuc.put("ornekTur",true);
             if (islem.equals("giris")) sonuc.put("oturum", anahtar);
             if (yaz || sistem.bildirimSayisi() != once) {
+                degisti = true;
                 if (depo != null && !SunumSaati.aktif()) {
                     try {
                         depo.kaydet(veri);
                     } catch (IOException hata) {
-                        sonuc.put("uyari", "Değişiklik bellekte kaldı. Masaüstünde kayıt dosyasını kontrol edin.");
+                        sonuc.put("uyari", "Değişiklik bellekte kaldı. Kayıt bağlantısını kontrol edin.");
                     }
                 }
                 if (yaz) UygulamaPenceresi.mobildenYenile(veri);
@@ -113,16 +143,41 @@ final class MobilIslemler {
         }
     }
 
+    private void konumKontrol(Oturum oturum, Map<String, String> form, long simdi) {
+        String istek = form.get("gps");
+        if (istek == null) return;
+        if (istek.equals("kapat")) {
+            sistem.akis().gps.durdur(oturum);
+            return;
+        }
+        Hesap hesap = oturum.hesap;
+        if (hesap.getRol() != HesapRolu.KURYE || hesap.getKurye() == null)
+            throw new IllegalArgumentException("Konumu yalnızca kurye gönderebilir.");
+        if (sistem.sim().duraklar(hesap.getKurye()).isEmpty()) {
+            sistem.akis().gps.durdur(oturum);
+            return;
+        }
+        sistem.akis().gps.guncelle(hesap.getKurye(), oturum, form, simdi);
+    }
+
     private void uygula(Oturum oturum, String islem, String no, Map<String, String> form) {
         Hesap hesap = oturum.hesap;
         if (hesap.getRol() == HesapRolu.KURYE) {
+            if(form.containsKey("surum") && !MobilPanel.surum(sistem.gorevBul(hesap,no)).equals(form.get("surum")))
+                throw new IllegalStateException("Görev değişti. İşlemi kontrol edin.");
             switch (islem) {
+                case "iadeAl" -> sistem.evdenIadeAl(hesap,no,form.get("qr"));
+                case "birak" -> sistem.dagitim().birak(hesap,no,form.getOrDefault("etiket",""));
                 case "zimmet" -> sistem.zimmetAl(hesap, no);
                 case "teslim" -> sistem.kuryeTeslimEt(hesap, no, form.get("kod"), form.get("alan"));
                 case "sorun" -> sistem.kuryeTeslimEdemedi(hesap, no, form.getOrDefault("neden", ""));
                 case "tekrar" -> sistem.kuryeYenidenDene(hesap, no);
                 default -> throw new IllegalArgumentException("Kurye işlemi geçersiz.");
             }
+            return;
+        }
+        if (islem.equals("iadeIste")) {
+            sistem.iadeTalebiOlustur(hesap, no, form.getOrDefault("secim","hepsi"), form.get("neden"));
             return;
         }
         if (islem.equals("oku")) {
@@ -132,6 +187,8 @@ final class MobilIslemler {
         if (no.isBlank() || !no.equals(oturum.takip)) throw new IllegalArgumentException("Önce kargoyu doğrulayın.");
         Kargo kargo = sistem.kargoBul(hesap, no);
         switch (islem) {
+            case "dolap" -> sistem.dagitim().dolap(hesap,no);
+            case "dolaptanAl" -> sistem.dagitim().dolaptanAl(hesap,no,form.get("kod"));
             case "sube", "adres" -> sistem.teslimatTercihiDegistir(hesap, no, kargo.getTakipKodu(),
                 islem.equals("sube") ? TeslimatTercihi.SUBEDEN : TeslimatTercihi.ADRESE);
             case "puan" -> sistem.puanla(hesap, no, Integer.parseInt(form.get("puan")), form.getOrDefault("yorum", ""));

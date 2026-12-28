@@ -22,11 +22,30 @@ final class Simge implements Icon {
         g.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         g.setColor(c.getForeground());
         switch (ad) {
+            case "uyari" -> {
+                yol(g,12,3,22,20,2,20,12,3);
+                g.drawLine(12,9,12,13);
+                g.fillOval(11,15,2,2);
+            }
+            case "bilgi" -> {
+                g.drawOval(3,3,18,18);
+                g.drawLine(12,10,12,16);
+                g.fillOval(11,6,2,2);
+            }
+            case "islem" -> {
+                g.drawOval(3,3,18,18);
+                yol(g,8,12,11,15,16,9);
+            }
             case "kupon" -> {
                 yol(g,2,5,22,5,22,10,20,12,22,14,22,19,2,19,2,14,4,12,2,10,2,5);
                 g.drawLine(9,15,15,9);
                 g.fillOval(8,8,3,3);
                 g.fillOval(14,13,3,3);
+            }
+            case "tema" -> {
+                g.drawOval(5,5,14,14);
+                g.fillArc(5,5,14,14,90,180);
+                for(int i=0;i<8;i++){g.drawLine(12,1,12,2);g.rotate(Math.PI/4,12,12);}
             }
             case "saat" -> {
                 g.drawOval(2,2,20,20);
@@ -132,6 +151,12 @@ final class Simge implements Icon {
                 yol(g,11,3,4,3,4,21,11,21);
                 yol(g,16,7,21,12,16,17);
                 g.drawLine(9,12,21,12);
+            }
+            case "merkez3d" -> {
+                yol(g,12,2,22,7,22,17,12,22,2,17,2,7,12,2);
+                yol(g,2,7,12,12,22,7);
+                g.drawLine(12,12,12,22);
+                g.drawLine(7,5,17,10);
             }
             case "canli" -> {
                 yol(g,2,6,9,3,15,6,22,3,22,18,15,21,9,18,2,21,2,6);

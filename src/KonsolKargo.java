@@ -41,7 +41,7 @@ final class KonsolKargo {
             if (kod.equals("0")) return;
             try {
                 Kargo kargo = oturum.sistem().girissizTakip(baglanti, kod);
-                new HalkaAcikTakipGorunumu().goster(kargo, oturum.sistem().getRota(kargo));
+                new HalkaAcikTakipGorunumu().goster(kargo, oturum.kargolar().getRota(kargo));
                 return;
             } catch (IllegalArgumentException hata) {
                 TerminalGorunumu.uyari(hata.getMessage());
@@ -59,7 +59,7 @@ final class KonsolKargo {
         if (secilen == null) return;
         String kod = oturum.sor("  6 haneli doğrulama kodu (0: geri)  ›  ");
         if (kod.equals("0")) return;
-        Kargo kargo = oturum.sistem().kargoBul(oturum.hesap(),secilen.getTakipNumarasi(),kod);
+        Kargo kargo = oturum.kargolar().kargoBul(oturum.hesap(),secilen.getTakipNumarasi(),kod);
         System.out.println("  Şu an: " + kargo.getTeslimatTercihi().getBaslik());
         teslimatTercihiSor(kargo, kod);
     }
@@ -102,14 +102,14 @@ final class KonsolKargo {
                 try {
                     String teslimAlan = oturum.adSor("  Teslim alan kişi (0: geri)  ›  ");
                     if (teslimAlan == null) return;
-                    oturum.sistem().kargoIlerlet(oturum.gorevli(), kargo.getTakipNumarasi(), kod, teslimAlan);
+                    oturum.kargolar().kargoIlerlet(oturum.gorevli(), kargo.getTakipNumarasi(), kod, teslimAlan);
                     break;
                 } catch (IllegalArgumentException hata) {
                     TerminalGorunumu.uyari(hata.getMessage() + " Tekrar girin.");
                 }
             }
         } else {
-            oturum.sistem().kargoIlerlet(oturum.gorevli(), kargo.getTakipNumarasi());
+            oturum.kargolar().kargoIlerlet(oturum.gorevli(), kargo.getTakipNumarasi());
         }
         TerminalGorunumu.basari(kargo.getTakipNumarasi() + "  ·  " + kargo.getGorunenDurum());
         kargoGoster(kargo);
@@ -137,6 +137,7 @@ final class KonsolKargo {
     }
 
     void kargoOlustur() {
+        Tarife tarife = oturum.kargolar().fiyatlandirma().tarife();
         while (true) {
             TerminalGorunumu.bolum("YENİ KARGO");
             System.out.println(TerminalGorunumu.soluk("  İstediğiniz alanda 0 yazarak işlemi iptal edebilirsiniz.\n"));
@@ -152,7 +153,7 @@ final class KonsolKargo {
             Double agirlikKg = oturum.agirlikSor();
             if (agirlikKg == null) return;
             Paket paket = Paket.standart();
-            int ucret = oturum.sistem().tarife().hesapla(agirlikKg, paket);
+            int ucret = tarife.hesapla(agirlikKg, paket);
 
             TerminalGorunumu.bolum("KAYIT ÖZETİ");
             System.out.println("  Gönderici adı       " + kimden.ad());
@@ -168,14 +169,13 @@ final class KonsolKargo {
                 String cevap = oturum.sor("\n  Bilgiler doğru mu?  [E] Kaydet  [S] Kargo seçenekleri  [H] Baştan gir  [0] İptal  ›  ");
                 if (cevap.equalsIgnoreCase("S")) {
                     paket = oturum.paketSor(null,agirlikKg,new StandartKargo());
-                    System.out.println("  " + paket + "  ·  " + oturum.sistem().tarife().hesapla(agirlikKg, paket) + " TL");
+                    System.out.println("  " + paket + "  ·  " + tarife.hesapla(agirlikKg, paket) + " TL");
                     continue;
                 }
                 if (cevap.equalsIgnoreCase("E")) {
-                    Kargo kargo = oturum.sistem().kargoOlustur(oturum.gorevli(),
+                    Kargo kargo = oturum.kargolar().kayitAc(oturum.gorevli(),
                         new Gonderici(kimden.ad(), kimden.telefon()),
                         new Alici(kime.ad(), kime.telefon(), aliciAdresi), icerik, agirlikKg, paket);
-                    oturum.sistem().kargoKaydiBildir(kargo);
                     TerminalGorunumu.basari("Kargo oluşturuldu. Bağlantı: "
                         + new TakipBaglantisi().olustur(kargo.getTakipNumarasi()));
                     System.out.println("  Teslimat kodu: " + TerminalGorunumu.mavi(kargo.getTeslimKodu())
@@ -199,7 +199,7 @@ final class KonsolKargo {
         System.out.println(TerminalGorunumu.soluk("  ┌─────────────┬──────────────────────┬────────────────────┐"));
         System.out.println(TerminalGorunumu.soluk("  │ TAKİP NO    │ ALICI                │ DURUM              │"));
         System.out.println(TerminalGorunumu.soluk("  ├─────────────┼──────────────────────┼────────────────────┤"));
-        List<Kargo> kargolar = oturum.sistem().kargolariGetir(oturum.hesap());
+        List<Kargo> kargolar = oturum.kargolar().kargolariGetir(oturum.hesap());
         for (Kargo kargo : kargolar) {
             System.out.printf("  │ %-11s │ %-20s │ %-18s │%n", kargo.getTakipNumarasi(),
                 kisalt(kargo.getAlici().getAd(), 20), kargo.getDurum() == KargoDurumu.IADE_EDILDI ? "İade edildi" : kisalt(kargo.getGorunenDurum(), 18));
@@ -239,7 +239,7 @@ final class KonsolKargo {
             + TerminalGorunumu.yesil("━".repeat(tamamlanan))
             + TerminalGorunumu.soluk("┄".repeat(20 - tamamlanan) + "]  " + yuzde + "%"));
         TerminalGorunumu.bolum("MALATYA İÇİ ROTA");
-        List<Konum> rota = oturum.sistem().getRota(kargo);
+        List<Konum> rota = oturum.kargolar().getRota(kargo);
         for (int i = 0; i < rota.size(); i++) {
             String isaret = i < kargo.getKonumSirasi() ? TerminalGorunumu.yesil("●") :
                 i == kargo.getKonumSirasi() ? TerminalGorunumu.mavi("◆") : TerminalGorunumu.soluk("○");

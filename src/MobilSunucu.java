@@ -20,6 +20,7 @@ final class MobilSunucu implements AutoCloseable {
     private final String kod;
     private final javax.swing.Timer bekleme;
     private volatile boolean kapali;
+    private UzakBaglanti uzak;
 
     MobilSunucu(UygulamaVerisi veri, VeriDeposu depo, InetSocketAddress adres) throws Exception {
         this.veri = veri;
@@ -67,7 +68,7 @@ final class MobilSunucu implements AutoCloseable {
         try (http) {
             String ip = http.getRemoteAddress().getAddress().getHostAddress();
             InetAddress kaynak = http.getRemoteAddress().getAddress();
-            if (!(kaynak.isSiteLocalAddress() || kaynak.isLoopbackAddress())
+            if (!(TelefonBaglantisi.ozelAg(kaynak) || kaynak.isLoopbackAddress())
                     || !"POST".equals(http.getRequestMethod()) || !"/mobil".equals(http.getRequestURI().getPath())
                     || http.getRequestHeaders().containsKey("Origin")) {
                 http.sendResponseHeaders(403, -1);
@@ -87,11 +88,9 @@ final class MobilSunucu implements AutoCloseable {
                 }
                 var gorev = new FutureTask<>(() -> {
                     if (kapali) throw new IllegalStateException("Mobil bağlantı kapalı.");
-                    try {
-                        return islemler.yanit(form, ip);
-                    } finally {
-                        if (!bekleme.isRunning() || form.containsKey("oturum")) bekleme.restart();
-                    }
+                    var yanit = islemler.yanit(form, ip);
+                    if (yanit.containsKey("kurye")) bekleme.restart();
+                    return yanit;
                 });
                 SwingUtilities.invokeLater(gorev);
                 sonuc = MobilJson.yaz(gorev.get());
@@ -119,30 +118,44 @@ final class MobilSunucu implements AutoCloseable {
 
     static void goster(JFrame pencere, UygulamaVerisi veri, VeriDeposu depo) {
         try {
+            if (depo != null && depo.bulut != null) {
+                depo.bulut.telefon(pencere);
+                return;
+            }
             if (acik == null) acik = new MobilSunucu(veri, depo, new InetSocketAddress(8787));
-            var adresler = new ArrayList<String>();
-            for (var ag : Collections.list(NetworkInterface.getNetworkInterfaces())) {
-                if (!ag.isUp()) continue;
-                for (var ip : Collections.list(ag.getInetAddresses())) {
-                    if (ip instanceof Inet4Address && ip.isSiteLocalAddress()) adresler.add(ip.getHostAddress());
+            String hedef = System.getProperty("tk.ssh", "");
+            if (!hedef.isBlank() && acik.uzak == null) {
+                String ip = System.getProperty("tk.uzak", "");
+                boolean sec = Pencere.onay(pencere,"Mobil erişim " + ip + " üzerinden de açılsın mı?\n"
+                    + "Yalnızca erişimini sınırladığınız kendi sunucunuzu kullanın.","Uzak bağlantı","Uzak erişimi aç");
+                if (sec) {
+                    try {
+                        acik.uzakBaglan(ip, hedef);
+                    } catch (IOException | IllegalArgumentException hata) {
+                        Pencere.uyari(pencere,"Yerel bağlantı açık. " + hata.getMessage());
+                    }
                 }
             }
-            var alan = new JTextField(acik.kod());
-            alan.setEditable(false);
-            var bilgi = new Object[]{"Telefonu aynı Wi-Fi ağına bağlayın.", "Bilgisayar adresi",
-                adresler.isEmpty() ? "Yerel ağ bulunamadı" : String.join("   /   ", adresler),
-                "Eşleştirme kodu", alan, "Kodu yalnızca güvendiğiniz kişilerle paylaşın."};
-            int secim = JOptionPane.showOptionDialog(pencere, bilgi, "Mobil bağlantı açık",
-                JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null,
-                new String[]{"Tamam", "Bağlantıyı durdur"}, "Tamam");
+            String adres = acik.uzak == null ? null : acik.uzak.adres;
+            int secim = TelefonBaglantisi.goster(pencere, acik.kod(), adres);
             if (secim == 1) acik.close();
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(pencere, "Mobil bağlantı açılamadı. " + e.getMessage());
+            Pencere.uyari(pencere,"Mobil bağlantı açılamadı. " + e.getMessage());
         }
+    }
+
+    private void uzakBaglan(String adres, String hedef) throws IOException {
+        uzak = new UzakBaglanti(adres, hedef);
+        uzak.kapaninca(() -> SwingUtilities.invokeLater(() -> {
+            uzak = null;
+            if (!kapali) Pencere.uyari(null,"SSH bağlantısı kesildi. Yerel erişim devam ediyor.\n"
+                + "Tekrar denemek için Telefon bağla ekranını açın.");
+        }));
     }
 
     public void close() {
         kapali = true;
+        if (uzak != null) uzak.close();
         bekleme.stop();
         veri.getKargoSistemi().akis().mobilBaglanti(false);
         sunucu.stop(0);

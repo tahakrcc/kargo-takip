@@ -44,17 +44,20 @@ final class KonsolYonetim {
         TerminalGorunumu.bolum("İADE TALEPLERİ");
         var bekleyen = oturum.sistem().getIadeler().stream().filter(t -> t.getDurum() == IadeDurumu.BEKLIYOR).toList();
         var secim = oturum.kayitSec(bekleyen,t -> t.getNumara(),
-            t -> t.getSiparis().getHesap().getAd() + "  ·  " + t.getSiparis().getOzet() + "  ·  " + t.getNeden());
+            t -> t.getSiparis().getHesap().getAd() + "  ·  " + t.ozet() + "  ·  " + t.getNeden());
         if (secim == null) return;
         String numara = secim.getNumara();
-        String karar = oturum.sor("  [E] Kabul et  [H] Reddet  ›  ");
-        if (karar.equalsIgnoreCase("E")) {
-            Kargo kargo = oturum.sistem().iadeKabulEt(oturum.gorevli(), numara);
-            TerminalGorunumu.basari("Dönüş kargosu oluşturuldu: " + new TakipBaglantisi().olustur(kargo.getTakipNumarasi()));
+        String karar = oturum.sor("  [E] Evden alımı onayla  [Ş] Şubede teslim al  [H] Reddet  ›  ");
+        if (karar.equalsIgnoreCase("Ş") || karar.equalsIgnoreCase("S")) {
+            var kargo = oturum.sistem().iadeKabulEt(oturum.gorevli(), numara);
+            TerminalGorunumu.basari("İade şubede teslim alındı · " + kargo.getTakipNumarasi());
+        } else if (karar.equalsIgnoreCase("E")) {
+            oturum.sistem().evdenIadeOnayla(oturum.hesap(), numara);
+            TerminalGorunumu.basari("Evden iade alımı Ece Kaya’ya atandı.");
         } else if (karar.equalsIgnoreCase("H")) {
             oturum.sistem().iadeReddet(oturum.gorevli(), numara);
             TerminalGorunumu.basari("İade reddedildi; ürünler envantere döndü.");
-        } else TerminalGorunumu.uyari("E veya H girin.");
+        } else TerminalGorunumu.uyari("E, Ş veya H girin.");
     }
 
     void bakiyeYukle() {

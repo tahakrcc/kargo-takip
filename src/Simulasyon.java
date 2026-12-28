@@ -13,7 +13,9 @@ final class Simulasyon {
     private boolean kampanya, olay;
     private int adim;
     private String son="Örnek akış ile başlayabilirsiniz.";
-    Simulasyon(KargoSistemi sistem){s=sistem;}
+    final Kriz kriz;
+    Simulasyon(KargoSistemi sistem){s=sistem;kriz=new Kriz(s);}
+    void etabiSifirla(Kargo k){yol.remove(k.getTakipNumarasi());}
     String hava(){return hava;}
     String trafik(){return trafik;}
     boolean kampanya(){return kampanya;}
@@ -81,23 +83,31 @@ final class Simulasyon {
     void yeniTur(Kurye kurye){sonDurak.remove(kurye);}
     void teslimEdildi(Kargo k){sonDurak.put(k.getKurye(),k);}
     Konum cikis(Kargo k){
+        var iade = s.iadeBulKargodan(k);
+        if (iade != null && iade.kurye() != null && k.getTeslimatDenemesi() == 0)
+            return s.getRota(k).getFirst();
         Kargo onceki=sonDurak.get(k.getKurye());
         if(onceki!=null && onceki.varisSubesi().il().equals(k.varisSubesi().il()))
             return s.getRota(onceki).getLast();
         return k.varisSubesi().konum();
     }
     List<Kargo> duraklar(Kurye kurye){
+        return RotaPlani.kisalt(s,normal(kurye),this::oncelik);
+    }
+    private int oncelik(Kargo k){
+        if(kriz.bekliyor(k)) return 4;
+        if(k.randevuBekliyor()) return 3;
+        if(!ornekMi(k) || s.olaylar().bekliyor(k) || s.kasa().tutar(k)>0) return 2;
+        return yol.containsKey(k.getTakipNumarasi())?0:1;
+    }
+    List<Kargo> normal(Kurye kurye){
         var rota=new ArrayList<>(s.dagitim().rota(kurye));
         // Önce devam eden durağı bitir. Yeni paketler aracı yolun başına döndürmesin.
-        rota.sort(Comparator.comparingInt(k->{
-            String no=k.getTakipNumarasi();
-            if(!ornek.contains(no) || k.randevuBekliyor() || s.olaylar().bekliyor(k) || s.kasa().tutar(k)>0) return 2;
-            return yol.containsKey(no)?0:1;
-        }));
+        rota.sort(Comparator.comparingInt(this::oncelik));
         return rota;
     }
     boolean beklemede(Kargo k){
-        if(s.olaylar().bekliyor(k) || k.randevuBekliyor()) return true;
+        if(kriz.bekliyor(k) || s.olaylar().bekliyor(k) || k.randevuBekliyor()) return true;
         if(k.zimmetli()) return !s.filo().uygun(k.getKurye()) || s.kasa().tutar(k)>0;
         String plaka=s.filo().plaka(k);
         return plaka!=null && s.yonetim().kayitliEkip().stream().noneMatch(a->a.plaka().equals(plaka) && s.filo().uygun(a));

@@ -14,17 +14,19 @@ final class KargoKayitFormu extends YuvarlakKart {
     private final JLabel uyari = new JLabel(" ");
 
     KargoKayitFormu(HesapServisi servis, Hesap personel) {
-        setLayout(new GridLayout(0,1,0,6));
+        setLayout(new BoxLayout(this,BoxLayout.Y_AXIS));
         setBorder(BorderFactory.createEmptyBorder(13,18,17,18));
         add(satir(kisi("Gönderici", servis, personel, gonderici, gonderenTel),
             kisi("Alıcı", servis, personel, alici, alanTel)));
         add(satir(alan("Gönderici adı",gonderici), alan("Gönderici telefonu",gonderenTel)));
         add(satir(alan("Alıcı adı",alici), alan("Alıcı telefonu",alanTel)));
-        add(satir(new JLabel("Varış şubesi"),sube));
+        add(satir(Sayfa.yazi("Varış şubesi",13,Font.BOLD,ArayuzStili.SOLUK),sube));
         add(satir(alan("Mahalle",mahalle), alan("Sokak veya cadde",sokak)));
-        add(satir(alan("Bina numarası",bina), alan("Daire (varsa)",daire)));
+        add(satir(alan("Bina adı veya no",bina), alan("Daire (varsa)",daire)));
         add(satir(alan("Paket içeriği",icerik),alan("Ağırlık (kg)  ·  En fazla 30 kg",agirlik)));
-        uyari.setForeground(new Color(0xb73545));
+        uyari.setForeground(ArayuzStili.UYARI);
+        uyari.setAlignmentX(LEFT_ALIGNMENT);
+        uyari.setFont(ArayuzStili.yazi(13,Font.PLAIN));
         add(uyari);
     }
 
@@ -47,6 +49,8 @@ final class KargoKayitFormu extends YuvarlakKart {
     private JPanel satir(JComponent sol, JComponent sag) {
         JPanel satir = new JPanel(new GridLayout(1,2,12,0));
         satir.setOpaque(false);
+        satir.setAlignmentX(LEFT_ALIGNMENT);
+        satir.setBorder(BorderFactory.createEmptyBorder(0,0,10,0));
         satir.add(sol);
         satir.add(sag);
         return satir;
@@ -80,9 +84,9 @@ final class KargoKayitFormu extends YuvarlakKart {
         return no;
     }
 
-    Kargo goster(JFrame pencere, KargoSistemi sistem, Gorevli gorevli) {
-        while (JOptionPane.showConfirmDialog(pencere,this,"Yeni kargo",
-                JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE)==JOptionPane.OK_OPTION) {
+    Kargo goster(JFrame pencere, KargoKaydi kayit, Gorevli gorevli) {
+        Fiyatlandirma ucretler = kayit.fiyatlandirma();
+        while (Pencere.onay(pencere,this,"Yeni kargo","Paket seçimine geç")) {
             try {
                 Gonderici kimden = new Gonderici(ad(gonderici),telefon(gonderenTel));
                 String yer = new Adres(mahalle.getText(),sokak.getText(),bina.getText(),daire.getText()).subeIle(AdresFormu.secilen(sube));
@@ -91,20 +95,25 @@ final class KargoKayitFormu extends YuvarlakKart {
                 if (paket.length()<3 || paket.codePoints().noneMatch(Character::isLetterOrDigit))
                     throw new IllegalArgumentException("Paket içeriğini en az 3 karakterle yazın.");
                 double kg = Double.parseDouble(agirlik.getText().trim().replace(',','.'));
-                sistem.tarife().hesapla(kg, Paket.standart());
-                Paket secim = new PaketSecimi(sistem, kg, 0).sec(pencere);
+                ucretler.tarife().hesapla(kg, Paket.standart());
+                Paket secim = new PaketSecimi(ucretler, kg, 0).sec(pencere);
                 if (secim == null) continue;
-                int fiyat = sistem.tarife().hesapla(kg, secim);
-                String ozet = kimden.getAd()+"   ·   "+kimden.getTelefon()+"\n"+kime.getAd()+"   ·   "+kime.getTelefon()
-                    +"\n"+yer+"\n\n"+paket+"   ·   "+kg+" kg   ·   "+fiyat+" TL\n"+secim+"\n\nBilgiler doğru mu?";
+                int fiyat = ucretler.tarife().hesapla(kg, secim);
+                var ozet = new IslemFormu();
+                ozet.bilgi("Gönderici",kimden.getAd()+"  ·  "+kimden.getTelefon());
+                ozet.bilgi("Alıcı",kime.getAd()+"  ·  "+kime.getTelefon());
+                ozet.bilgi("Adres",yer);
+                ozet.bilgi("İçerik",paket+"  ·  "+kg+" kg");
+                ozet.bilgi("Hizmet",secim.toString());
+                ozet.ekle("Kargo ücreti",Sayfa.yazi(fiyat+" TL",20,Font.BOLD,ArayuzStili.ANA));
                 uyari.setText(" ");
-                if (JOptionPane.showConfirmDialog(pencere,ozet,"Gönderiyi kontrol edin",
-                        JOptionPane.YES_NO_OPTION,JOptionPane.PLAIN_MESSAGE)!=JOptionPane.YES_OPTION) continue;
-                Kargo kargo=sistem.kargoOlustur(gorevli,kimden,kime,paket,kg,secim);
-                sistem.kargoKaydiBildir(kargo);
-                JOptionPane.showMessageDialog(pencere,"takip/"+kargo.getTakipNumarasi()
-                    +"\nTakip doğrulama kodu    "+kargo.getTakipKodu()+"\nTeslimat kodu    "+kargo.getTeslimKodu(),
-                    "Kargo oluşturuldu",JOptionPane.PLAIN_MESSAGE);
+                if (!Pencere.onay(pencere,ozet,"Gönderiyi kontrol edin","Kargoyu oluştur")) continue;
+                Kargo kargo = kayit.kayitAc(gorevli, kimden, kime, paket, kg, secim);
+                var sonuc = new IslemFormu();
+                sonuc.bilgi("Takip bağlantısı","takip/"+kargo.getTakipNumarasi());
+                sonuc.bilgi("Takip doğrulama kodu",kargo.getTakipKodu());
+                sonuc.bilgi("Teslimat kodu",kargo.getTeslimKodu());
+                Pencere.bilgi(pencere,sonuc,"Kargo oluşturuldu",JOptionPane.PLAIN_MESSAGE);
                 return kargo;
             } catch (NumberFormatException hata) {
                 uyari.setText("Ağırlığı kilogram olarak yazın. Örneğin 1,5.");

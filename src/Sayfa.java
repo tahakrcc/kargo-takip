@@ -46,9 +46,8 @@ abstract class Sayfa {
             && sistem.filo().uygun(t) && !t.equals(k.getKurye())).toList();
         if (ekip.isEmpty()) throw new IllegalStateException("Hesabı açık ve mesai içinde başka bir kurye gerekli.");
         Kurye oneri = sistem.dagitim().oner(aktifHesap,k);
-        Object secilen = JOptionPane.showInputDialog(pencere,k.getTakipNumarasi() + "  ·  " + k.varisSubesi()
-            + " şubesi","Dağıtım ekibi",JOptionPane.PLAIN_MESSAGE,null,ekip.toArray(),
-            ekip.contains(oneri) ? oneri : ekip.getFirst());
+        Object secilen = Pencere.sec(pencere,k.getTakipNumarasi() + "  ·  " + k.varisSubesi()
+            + " şubesi","Dağıtım ekibi",ekip.toArray(),ekip.contains(oneri) ? oneri : ekip.getFirst(),"Kuryeyi ata");
         if (secilen != null) sistem.kuryeAta(aktifHesap,k.getTakipNumarasi(),(Kurye)secilen);
     }
 
@@ -78,31 +77,30 @@ abstract class Sayfa {
     }
 
     protected JPanel sayfaIskeleti(String baslik, String aciklama) {
-        JPanel sayfa = new JPanel(new BorderLayout(0,19));
+        return sayfaIskeleti(baslik, aciklama, null);
+    }
+
+    protected JPanel sayfaIskeleti(String baslik, String aciklama, JButton islem) {
+        JPanel sayfa = new JPanel(new BorderLayout(0,16));
         sayfa.setBackground(ZEMIN);
-        sayfa.setBorder(BorderFactory.createEmptyBorder(24,28,18,28));
-        JPanel ust = yatay(15);
-        JPanel basliklar = dikeyAlan();
-        basliklar.add(yazi(baslik,29,Font.BOLD,LACIVERT));
-        basliklar.add(Box.createVerticalStrut(5));
-        basliklar.add(yazi(aciklama,14,Font.PLAIN,SOLUK));
-        ust.add(basliklar,BorderLayout.CENTER);
-        JPanel hesap = dikeyAlan();
-        hesap.add(yazi(aktifHesap.getAd(),14,Font.BOLD,LACIVERT));
-        hesap.add(Box.createVerticalStrut(4));
-        hesap.add(yazi(aktifHesap.getRol().getBaslik(),12,Font.PLAIN,SOLUK));
-        JPanel sag = islemler();
-        if (aktifHesap.getRol() == HesapRolu.MUSTERI) {
-            JButton bakiye = git(para(aktifHesap.getBakiye()),"cuzdan",false);
-            bakiye.setIcon(new Simge("cuzdan",18));
-            bakiye.setToolTipText("Cüzdanı aç");
-            sag.add(bakiye);
-            sag.add(Box.createHorizontalStrut(8));
+        sayfa.setBorder(BorderFactory.createEmptyBorder(20,24,16,24));
+        Manzara ust = new Manzara(false,sistem.sim());
+        ust.setPreferredSize(new Dimension(720, islem == null ? 88 : 136));
+        ust.setBorder(BorderFactory.createEmptyBorder(0,22,0,18));
+        JPanel metin = dikeyAlan();
+        metin.add(Box.createVerticalGlue());
+        metin.add(yazi(baslik,23,Font.BOLD,Color.WHITE));
+        metin.add(Box.createVerticalStrut(6));
+        var alt = yazi(aciklama,14,Font.PLAIN,ArayuzStili.MENU);
+        alt.setToolTipText(aciklama);
+        alt.setMaximumSize(new Dimension(558,22));
+        metin.add(alt);
+        if (islem != null) {
+            metin.add(Box.createVerticalStrut(12));
+            metin.add(islem);
         }
-        sag.add(Rozet.avatar(aktifHesap.getAd()));
-        sag.add(hesap);
-        sag.setBorder(BorderFactory.createEmptyBorder(8,0,0,0));
-        ust.add(sag,BorderLayout.EAST);
+        metin.add(Box.createVerticalGlue());
+        ust.add(metin);
         sayfa.add(ust,BorderLayout.NORTH);
         return sayfa;
     }
@@ -122,15 +120,11 @@ abstract class Sayfa {
 
     protected JPanel istatistik(String etiket, long adet, String simge, Color renk) {
         JPanel kart = kart();
-        kart.setLayout(new BorderLayout(10,7));
-        JPanel deger = dikeyAlan();
-        deger.add(yazi(etiket,14,Font.BOLD,SOLUK));
-        deger.add(Box.createVerticalStrut(4));
-        deger.add(yazi(Long.toString(adet),30,Font.BOLD,LACIVERT));
-        kart.add(deger,BorderLayout.CENTER);
-        var ikon = new Rozet(simge,renk);
-        ikon.setBorder(BorderFactory.createEmptyBorder(13,13,13,13));
-        kart.add(islemler(ikon), BorderLayout.WEST);
+        kart.setLayout(new BorderLayout(10,0));
+        kart.setBorder(BorderFactory.createEmptyBorder(14,16,14,16));
+        kart.add(new Rozet(simge,renk),BorderLayout.WEST);
+        kart.add(yazi(etiket,13,Font.BOLD,SOLUK));
+        kart.add(yazi(Long.toString(adet),24,Font.BOLD,LACIVERT),BorderLayout.EAST);
         return kart;
     }
 
@@ -140,6 +134,23 @@ abstract class Sayfa {
         alan.setAlignmentX(Component.LEFT_ALIGNMENT);
         alan.setLayout(new BoxLayout(alan, BoxLayout.Y_AXIS));
         return alan;
+    }
+
+    protected JPanel listeKarti() {
+        JPanel liste = kart();
+        liste.setLayout(new BoxLayout(liste, BoxLayout.Y_AXIS));
+        liste.setBorder(BorderFactory.createEmptyBorder(4,18,4,18));
+        return liste;
+    }
+
+    protected JPanel listeSatiri(JPanel liste) {
+        JPanel satir = yatay(12);
+        int cizgi = liste.getComponentCount() == 0 ? 0 : 1;
+        satir.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(cizgi,0,0,0,ArayuzStili.CIZGI),
+            BorderFactory.createEmptyBorder(13,0,13,0)));
+        liste.add(satir);
+        return satir;
     }
 
     protected JPanel kart() {
@@ -157,8 +168,8 @@ abstract class Sayfa {
     }
 
     protected ModernDugme dugme(String metin, boolean ana) {
-        return new ModernDugme(metin, ana ? ANA : ArayuzStili.ACIK,
-            ana ? Color.WHITE : ANA);
+        return new ModernDugme(metin, ana ? ANA : Color.WHITE,
+            ana ? Color.WHITE : ModernDugme.kritik(metin) ? ArayuzStili.UYARI : LACIVERT);
     }
 
     protected JScrollPane kaydir(JPanel panel) {
@@ -173,7 +184,7 @@ abstract class Sayfa {
     }
 
     protected void hataGoster(Exception hata) {
-        JOptionPane.showMessageDialog(pencere, hata.getMessage(), "İşlem yapılamadı", JOptionPane.WARNING_MESSAGE);
+        Pencere.bilgi(pencere,hata.getMessage(),"İşlem yapılamadı",JOptionPane.WARNING_MESSAGE);
     }
 
     protected JButton anaIslem(String ad, String sayfa, Runnable eylem) {
@@ -199,8 +210,7 @@ abstract class Sayfa {
 
     protected JButton iptal(String no, String sayfa) {
         return islem("İptal et",sayfa,() -> {
-            if (JOptionPane.showConfirmDialog(pencere,no + " iptal edilsin mi? Ödenen tutar cüzdana dönecek.",
-                    "İptal onayı",JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) sistem.iptalEt(aktifHesap,no);
+            if (Pencere.onay(pencere,no + " iptal edilsin mi? Ödenen tutar cüzdana dönecek.","İptal onayı","Siparişi iptal et")) sistem.iptalEt(aktifHesap,no);
         });
     }
 
@@ -217,7 +227,7 @@ abstract class Sayfa {
         tarih.setSelectedIndex(0);
         form.ekle("Teslimat günü",tarih);
         form.ekle("Saat aralığı",saat);
-        if (form.onay(pencere,"Teslimat randevusu")) {
+        if (form.onay(pencere,"Teslimat randevusu","Randevu al")) {
             var gun = gunler.get(tarih.getSelectedIndex());
             int baslangic = Randevu.saatler(gun,simdi).get(saat.getSelectedIndex());
             sistem.randevuAl(aktifHesap,no,gun.atTime(baslangic,0));

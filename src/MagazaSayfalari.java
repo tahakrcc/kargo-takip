@@ -12,7 +12,6 @@ import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
@@ -27,32 +26,20 @@ final class MagazaSayfalari extends Sayfa {
     private boolean favoriler;
     private String teslimAdresi = "";
 
+    void sepetSeciminiAl(MagazaSayfalari onceki) {
+        if (!aktifHesap.sepetBosMu()) teslimAdresi = onceki.teslimAdresi;
+    }
+
     void adresGuncelle(String eski, String yeni) {
         if (eski == null || teslimAdresi.equals(eski)) teslimAdresi = yeni;
     }
     JPanel magazaSayfasi() {
-        JPanel sayfa = sayfaIskeleti("Mağaza","Ürünleri keşfedin ve sepetinize ekleyin.");
-        JPanel alan = dikeyAlan();
-        GirisTanitimPaneli afis = new GirisTanitimPaneli(true);
-        afis.setAlignmentX(Component.LEFT_ALIGNMENT);
-        afis.setPreferredSize(new Dimension(700,164));
-        afis.setMaximumSize(new Dimension(Integer.MAX_VALUE,164));
-        afis.setBorder(BorderFactory.createEmptyBorder(16,26,14,20));
-        JPanel mesaj = dikeyAlan();
-        mesaj.add(yazi("MALATYA     /     ŞEHİR İÇİ TESLİMAT",12,Font.BOLD,ArayuzStili.ALTIN));
-        mesaj.add(Box.createVerticalStrut(8));
-        mesaj.add(yazi("Kargom nerede?",27,Font.BOLD,Color.WHITE));
-        mesaj.add(Box.createVerticalStrut(6));
-        mesaj.add(yazi("Gönderinizin konumunu ve teslimat sırasını görün.",14,Font.PLAIN,ArayuzStili.MENU));
-        mesaj.add(Box.createVerticalStrut(10));
-        JButton takip = new ModernDugme("Kargo takibi",Color.WHITE,LACIVERT);
+        JButton takip = dugme("Kargo takibi",true);
         takip.addActionListener(e -> pencere.takipAc(""));
         takip.setIcon(new Simge("ok",16));
         takip.setHorizontalTextPosition(SwingConstants.LEFT);
-        mesaj.add(takip);
-        afis.add(mesaj,BorderLayout.WEST);
-        alan.add(afis);
-        alan.add(Box.createVerticalStrut(16));
+        JPanel sayfa = sayfaIskeleti("Kargom nerede?", "Gönderinizin konumunu ve teslimat sırasını görün.", takip);
+        JPanel alan = dikeyAlan();
         JPanel araclar = yatay(10);
         JLabel baslik = yazi("",20,Font.BOLD,LACIVERT);
         araclar.add(baslik,BorderLayout.CENTER);
@@ -153,7 +140,13 @@ final class MagazaSayfalari extends Sayfa {
             ekle.setEnabled(urun.getStok() > 0);
             ekle.setIcon(new Simge("sepet",17));
             ekle.setMaximumSize(new Dimension(Integer.MAX_VALUE,40));
-            ekle.addActionListener(e -> adetDegistir(urun,1,"magaza"));
+            ekle.addActionListener(e -> {
+                try {
+                    aktifHesap.sepetAdediAyarla(urun,1);
+                    pencere.sepeteUcur(ekle,urun);
+                    sayfaAc("magaza");
+                } catch (IllegalArgumentException | IllegalStateException hata) { hataGoster(hata); }
+            });
             panel.add(ekle);
         } else panel.add(adetSecici(urun,adet,"magaza"));
         return panel;
@@ -292,18 +285,23 @@ final class MagazaSayfalari extends Sayfa {
             teslimAdresi = yer;
             sayfaAc("sepet");
         }
-        PaketSecimi form = new PaketSecimi(sistem, aktifHesap.getSepetAgirligi(), aktifHesap.getSepetUrunTutari(),
+        PaketSecimi form = new PaketSecimi(sistem.fiyatlandirma(), aktifHesap.getSepetAgirligi(), aktifHesap.getSepetUrunTutari(),
             aktifHesap.getSepetKutusu(), aktifHesap);
         Paket paket = form.sec(pencere);
         if (paket == null) return;
         int indirim = sistem.yonetim().indirim(aktifHesap,form.kod(),aktifHesap.getSepetUrunTutari());
         int ucret = sistem.tarife().hesapla(aktifHesap.getSepetAgirligi(),paket);
         int toplam = aktifHesap.getSepetUrunTutari() + ucret - indirim;
-        String ozet = aktifHesap.getAd() + "  ·  " + aktifHesap.getTelefon() + "\n" + teslimAdresi
-            + "\n" + paket + "  ·  " + para(ucret) + "\nİndirim  " + para(indirim)
-            + "\nCüzdanınızdan " + para(toplam) + " çekilecek.\n" + aktifHesap.bakiyeOzeti(toplam);
-        if (JOptionPane.showConfirmDialog(pencere,ozet,"Siparişi onayla",
-                JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE)!=JOptionPane.OK_OPTION) return;
+        var ozet = new IslemFormu();
+        ozet.bilgi("Alıcı",aktifHesap.getAd() + "  ·  " + aktifHesap.getTelefon());
+        ozet.bilgi("Teslimat adresi",teslimAdresi);
+        ozet.bilgi("Paket",paket.toString());
+        ozet.bilgi("Ürünler",para(aktifHesap.getSepetUrunTutari()));
+        ozet.bilgi("Kargo",para(ucret));
+        ozet.bilgi("İndirim",para(indirim));
+        ozet.ekle("Toplam",yazi(para(toplam),20,Font.BOLD,ANA));
+        ozet.bilgi("Cüzdan",aktifHesap.bakiyeOzeti(toplam));
+        if (!ozet.onay(pencere,"Sipariş özeti",para(toplam)+" öde ve sipariş ver")) return;
         try {
             sistem.sepettenSiparisOlustur(aktifHesap,teslimAdresi,paket,form.kod());
             teslimAdresi="";
@@ -362,58 +360,64 @@ final class MagazaSayfalari extends Sayfa {
         liste.add(Box.createVerticalStrut(12));
         List<IadeTalebi> iadeler = sistem.getIadeler(aktifHesap);
         if (iadeler.isEmpty()) liste.add(bosDurum("iadeler","Henüz iade talebiniz yok","Teslim aldığınız siparişlerin iadesini buradan başlatabilirsiniz.",null));
-        for (IadeTalebi talep : iadeler) {
-            JPanel satir = kart();
-            satir.setLayout(new BorderLayout());
-            satir.add(yazi(talep.getNumara() + "  ·  " + talep.getSiparis().getOzet()
-                + "  ·  " + talep.getDurum().getBaslik(), 14, Font.BOLD, LACIVERT), BorderLayout.CENTER);
-            satir.add(yazi(talep.getIadeTutari() + " TL", 13, Font.PLAIN, SOLUK), BorderLayout.EAST);
-            satir.setMaximumSize(new Dimension(1500, 70));
-            liste.add(satir);
-            liste.add(Box.createVerticalStrut(9));
-        }
-        liste.add(Box.createVerticalStrut(22));
-        liste.add(yazi("Teslim edilmiş siparişler", 19, Font.BOLD, LACIVERT));
-        liste.add(Box.createVerticalStrut(12));
-        for (Siparis siparis : sistem.getSiparisler(aktifHesap).reversed()) {
-            if (siparis.getTakipNumarasi() == null
-                    || sistem.kargoBul(siparis.getTakipNumarasi()).getDurum() != KargoDurumu.TESLIM_EDILDI) continue;
-            JPanel satir = kart();
-            satir.setLayout(new BorderLayout());
-            satir.add(yazi(siparis.getNumara() + "  ·  " + siparis.getOzet()
-                + "  ·  " + siparis.getGenelToplam() + " TL", 14, Font.BOLD, LACIVERT), BorderLayout.CENTER);
-            if (sistem.iadeUygun(siparis)) {
-                JButton iste = dugme("İade iste", true);
-                iste.addActionListener(olay -> iadeFormu(siparis));
-                satir.add(iste, BorderLayout.EAST);
+        for (var i : iadeler.reversed()) {
+            String qr = i.alimQr(aktifHesap);
+            String detay = i.getDurum().getBaslik() + " · " + para(i.getIadeTutari());
+            var tuslar = new java.util.ArrayList<JButton>();
+            if (qr != null) {
+                detay += " · " + i.kurye().ad() + "\n" + sistem.iadeAdresi(i.getSiparis());
+                var goster = dugme("İade QR’ını göster",true);
+                goster.addActionListener(e -> Pencere.bilgi(pencere,new Object[]{
+                    i.ozet(), new javax.swing.JLabel(new javax.swing.ImageIcon(new TakipKaresi(qr,true).resim())),
+                    "Paketi verirken yalnızca " + i.kurye().ad() + " ile paylaşın."},
+                    i.getNumara()+" · Evden alım",javax.swing.JOptionPane.PLAIN_MESSAGE));
+                tuslar.add(goster);
+            } else if (i.getTakipNumarasi()!=null) {
+                var takip=dugme("Dönüşü takip et",false);
+                takip.addActionListener(e -> pencere.takipAc(i.getTakipNumarasi()));
+                tuslar.add(takip);
             }
-            satir.setMaximumSize(new Dimension(1500, 75));
-            liste.add(satir);
-            liste.add(Box.createVerticalStrut(9));
+            simgeliSatir(liste,"iadeler",i.getNumara()+" · "+i.ozet(),detay,tuslar.toArray(JButton[]::new));
+        }
+        baslikEkle(liste,"Teslim edilmiş siparişler");
+        for (var s : sistem.getSiparisler(aktifHesap).reversed()) {
+            if (s.getTakipNumarasi()==null || sistem.kargoBul(s.getTakipNumarasi()).getDurum()!=KargoDurumu.TESLIM_EDILDI) continue;
+            var secimler = IadeSecimi.liste(sistem,s);
+            String baslik = s.getNumara()+" · "+s.getOzet();
+            if (secimler.isEmpty()) satirEkle(liste,baslik,"İadeye uygun ürün yok.");
+            else {
+                var iste = dugme("İade iste",true);
+                iste.addActionListener(e -> iadeFormu(secimler));
+                satirEkle(liste,baslik,"Son iade tarihi · "+secimler.getFirst().tarih(),iste);
+            }
         }
         sayfa.add(kaydir(liste), BorderLayout.CENTER);
         return sayfa;
     }
 
-    private void iadeFormu(Siparis siparis) {
+    void iadeFormu(List<IadeSecimi> secimler) {
+        var secim = secimler.size()==1 ? secimler.getFirst() : (IadeSecimi) Pencere.sec(pencere,
+            "Sipariş, ürün ve adet seçin","İade edilecek ürün",secimler.toArray(),secimler.getFirst(),"Devam et");
+        if (secim == null) return;
+        var siparis = secim.siparis();
         JComboBox<String> neden = new JComboBox<>(new String[]{
             "Hasarlı ürün", "Yanlış ürün", "Beklentiyi karşılamadı", "Diğer"
         });
-        JPanel form = new JPanel(new GridLayout(4, 1, 0, 5));
-        form.add(new JLabel(siparis.getOzet()));
-        form.add(new JLabel("İade nedeni"));
-        form.add(neden);
-        form.add(new JLabel("İade tamamlanınca cüzdana yatacak: " + siparis.getGenelToplam() + " TL"));
-        if (JOptionPane.showConfirmDialog(pencere, form, "İade talebi",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+        var form = new IslemFormu();
+        form.bilgi("İade edilecek",secim.ozet());
+        form.bilgi("Alım adresi",sistem.iadeAdresi(siparis));
+        form.bilgi("Son iade tarihi",secim.tarih());
+        form.ekle("İade nedeni",neden);
+        form.bilgi("İade tamamlandığında",para(secim.tutar()) + " cüzdanınıza yatırılacak.");
+        if (!form.onay(pencere,"İade talebi","Talep oluştur")) return;
         String secilenNeden = (String) neden.getSelectedItem();
         if (neden.getSelectedIndex() == 3) {
-            secilenNeden = JOptionPane.showInputDialog(pencere, "İade nedenini yazın:");
+            secilenNeden = Pencere.sor(pencere,"İade nedenini yazın:","İade talebi","","Talep oluştur");
             if (secilenNeden == null) return;
         }
         try {
-            IadeTalebi talep = sistem.iadeTalebiOlustur(aktifHesap, siparis.getNumara(), secilenNeden);
-            JOptionPane.showMessageDialog(pencere, talep.getNumara() + " oluşturuldu. Görevli onayı bekleniyor.");
+            IadeTalebi talep = sistem.iadeTalebiOlustur(aktifHesap, siparis.getNumara(), secim.kod(), secilenNeden);
+            Pencere.bilgi(pencere,talep.getNumara() + " oluşturuldu. Görevli onayı bekleniyor.","İade talebi oluşturuldu",javax.swing.JOptionPane.INFORMATION_MESSAGE);
             sayfaAc("iadeler");
         } catch (IllegalArgumentException | IllegalStateException hata) { hataGoster(hata); }
     }

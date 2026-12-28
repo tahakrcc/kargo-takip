@@ -11,7 +11,10 @@ final class OperasyonPaneli extends JPanel {
     private final JPanel form=new JPanel(new GridBagLayout());
     private final JTextArea sonuc=new JTextArea();
     private final ArrayList<Supplier<String>> deger=new ArrayList<>();
-    private final JButton uygula=new ModernDugme("Uygula",ArayuzStili.ANA,Color.WHITE);
+    private final ModernDugme uygula=new ModernDugme("Uygula",ArayuzStili.ANA,Color.WHITE);
+    private final JPanel giris = bolum("İşlem bilgileri", "operasyon");
+    private final JButton yenile = new ModernDugme("Yenile",Color.WHITE,ArayuzStili.ANA);
+    private final JLabel baslik = new JLabel();
     private OperasyonMenu menu;
     private boolean yenileniyor;
 
@@ -25,17 +28,27 @@ final class OperasyonPaneli extends JPanel {
         secim.add(secici("İşlem grubu",grup));
         secim.add(secici("Yapılacak işlem",islem));
         add(secim,BorderLayout.NORTH);
-        var ana=new JPanel(new GridLayout(1,2,14,0));
-        var sol=bolum("İşlem","operasyon");
-        var sag=bolum("Sonuç","gunluk");
+        var ana = new JPanel(new BorderLayout(14,0));
+        giris.setPreferredSize(new Dimension(400,0));
+        var sag = new YuvarlakKart();
+        sag.setLayout(new BorderLayout(0,12));
+        var ust = new JPanel(new BorderLayout());
+        ust.setOpaque(false);
+        baslik.setFont(ArayuzStili.yazi(18,Font.BOLD));
+        ust.add(baslik);
+        yenile.addActionListener(e -> yenile(islem.getSelectedIndex()));
+        ust.add(yenile,BorderLayout.EAST);
+        sag.add(ust,BorderLayout.NORTH);
         form.setBackground(Color.WHITE);
         var kaydir=new JScrollPane(form);
         KaydirmaStili.uygula(kaydir);kaydir.setBorder(null);kaydir.getVerticalScrollBar().setUnitIncrement(16);
-        sol.add(kaydir);sol.add(uygula,BorderLayout.SOUTH);ana.add(sol);
+        giris.add(kaydir);giris.add(uygula,BorderLayout.SOUTH);ana.add(giris,BorderLayout.WEST);
         sonuc.setEditable(false);sonuc.setLineWrap(true);sonuc.setWrapStyleWord(true);
-        sonuc.setBorder(BorderFactory.createEmptyBorder(14,14,14,14));
-        sonuc.setBackground(ArayuzStili.ZEMIN);
-        sonuc.setFont(ArayuzStili.yazi(14,Font.PLAIN));sonuc.setForeground(ArayuzStili.KOYU);
+        sonuc.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(1,0,0,0,ArayuzStili.CIZGI),
+            BorderFactory.createEmptyBorder(16,0,10,0)));
+        sonuc.setBackground(Color.WHITE);
+        sonuc.setFont(ArayuzStili.yazi(14,Font.PLAIN));sonuc.setForeground(Tema.koyu?Tema.METIN:ArayuzStili.KOYU);
         sonuc.getAccessibleContext().setAccessibleName("İşlem sonucu");
         var cikti=new JScrollPane(sonuc);KaydirmaStili.uygula(cikti);cikti.setBorder(null);sag.add(cikti);ana.add(sag);add(ana);
         grup.addActionListener(e->yenile(0));
@@ -80,10 +93,11 @@ final class OperasyonPaneli extends JPanel {
     }
     private void alanlar(){
         form.removeAll();deger.clear();uygula.setEnabled(true);
-        sonuc.setForeground(ArayuzStili.KOYU);
+        sonuc.setForeground(Tema.koyu?Tema.METIN:ArayuzStili.KOYU);
         var sec=secim();
-        var baslik=new JLabel(sec.ad());baslik.setFont(ArayuzStili.yazi(18,Font.BOLD));baslik.setForeground(ArayuzStili.KOYU);
-        baslik.setBorder(BorderFactory.createEmptyBorder(0,0,10,0));satir(baslik,0);
+        giris.setVisible(!sec.onizle());
+        yenile.setVisible(sec.onizle());
+        baslik.setText(sec.onizle() ? sec.ad() : "İşlem sonucu");
         for(var a:sec.alanlar()){
             satir(new JLabel(a.ad()),0);
             if(a.secenek()!=null){
@@ -104,42 +118,66 @@ final class OperasyonPaneli extends JPanel {
                 }else satir(t,0);
             }
         }
-        if(sec.alanlar().isEmpty()){
-            var bilgi=new JLabel(sec.onizle()?"Güncel kayıtlar sağda gösteriliyor.":"Ek bilgi gerekmiyor.");
+        if(!sec.onizle() && sec.alanlar().isEmpty()){
+            var bilgi=new JLabel("Ek bilgi gerekmiyor.");
             bilgi.setForeground(ArayuzStili.SOLUK);
             satir(bilgi,0);
         }
         satir(Box.createVerticalGlue(),1);
-        uygula.setText(sec.onizle() && sec.alanlar().isEmpty()?"Yenile":sec.ad());
+        uygula.setText(sec.ad());
+        uygula.renkleriAyarla(ModernDugme.kritik(sec.ad())?ArayuzStili.UYARI:ArayuzStili.ANA,Color.WHITE);
         String bilgi="İşlem sonucu burada görünecek.";
         if(sec.ad().contains("Adres") || sec.ad().contains("alım iste")) bilgi="Örnek adres\nFırat Mahallesi, Çınar Sokak No 5 / Malatya\n\nŞehirler arası gönderi için sonuna / Ankara, / Elazığ veya / İstanbul yazın.";
         if(grup.getSelectedItem().equals("Simülasyon")) bilgi="Zamanı ilerletmek ve örnek akışı başlatmak geçici oturum açar. Sonraki işlemler kaydedilmez.";
         if(sec.ad().equals("Göndericiye ödeme yap")) bilgi="Adresten alımda tutar gönderici cüzdanına geçer. Manuel gönderide nakit ödeme kaydedilir.";
         if(sec.ad().equals("Yedeğe dön")) bilgi="Tüm hesaplar ve gönderiler son yedekteki durumlarına döner. Mevcut kayıt .onceki dosyasında saklanır. Oturum kapanır.";
         if(!uygula.isEnabled()) bilgi="Bu işlem için uygun kayıt bulunmuyor.";
-        sonuc.setText(bilgi);form.revalidate();form.repaint();
+        sonuc.setText(bilgi);Tema.uygula(form);form.revalidate();form.repaint();
         if(sec.onizle()) goster(sec);
     }
     private void goster(OperasyonMenu.Islem sec){
-        try{sonuc.setText(sec.uygula());sonuc.setCaretPosition(0);}
+        try {
+            sonuc.setForeground(Tema.koyu?Tema.METIN:ArayuzStili.KOYU);
+            sonuc.setText(sec.uygula());
+            sonuc.setCaretPosition(0);
+        }
         catch(java.io.IOException|IllegalArgumentException|IllegalStateException hata){hataGoster(hata);}
     }
     private void hataGoster(Exception hata) {
-        sonuc.setForeground(new Color(0xa3331b));
+        baslik.setText("İşlem yapılamadı");
+        sonuc.setForeground(Tema.koyu ? new Color(0xffabb0) : ArayuzStili.UYARI);
         sonuc.setText(hata.getMessage());
         sonuc.setCaretPosition(0);
     }
     private void calistir(){
         var sec=secim();
         if(!SunumSaati.aktif() && sec.gecici() &&
-            JOptionPane.showConfirmDialog(this,"Sonraki işlemler kaydedilmeyecek. Geçici oturuma geçilsin mi?",
-                "Simülasyon",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION) return;
+            !Pencere.onay(this,"Sonraki işlemler kaydedilmeyecek. Geçici oturuma geçilsin mi?","Simülasyon","Geçici oturuma geç")) return;
         try{
-            String metin=sec.uygula(deger.stream().map(Supplier::get).toArray(String[]::new));
+            String[] bilgiler=deger.stream().map(Supplier::get).toArray(String[]::new);
+            String uyari=switch(sec.ad()){
+                case "Yedeğe dön" -> "Tüm hesap ve gönderiler son yedeğe dönecek. Oturumunuz kapanacak.";
+                case "Toplu sevk" -> "Seçili gönderiler kuryeye sevk edilecek.";
+                case "Görev ve yük devri" -> "Kuryenin görevleri ve yükü diğer kuryeye aktarılacak.";
+                case "Göndericiye ödeme yap" -> "Göndericiye yapılacak ödeme kayda geçecek.";
+                case "Kapıda ödeme tanımla" -> "Kurye bu tutarı teslimat sırasında tahsil edecek.";
+                case "Kasa aç / kapat" -> "Kasa durumu ve sayım tutarı kaydedilecek.";
+                case "Gider ekle" -> "Tutar gider olarak kaydedilecek.";
+                case "Kuryeden teslim al" -> "Tahsilat kasaya aktarılacak.";
+                default -> null;
+            };
+            if(uyari!=null){
+                var ozet=new IslemFormu();
+                for(int i=0;i<bilgiler.length;i++) ozet.bilgi(sec.alanlar().get(i).ad(),bilgiler[i]);
+                Object icerik=bilgiler.length==0 ? uyari : new Object[]{uyari,ozet};
+                if(!Pencere.onay(this,icerik,sec.ad(),sec.ad())) return;
+            }
+            String metin=sec.uygula(bilgiler);
             var geri=menu.geri();
             bitir.accept(geri);
             if(geri==null){
                 yenile(islem.getSelectedIndex());
+                baslik.setText("İşlem tamamlandı");
                 sonuc.setText(metin);sonuc.setCaretPosition(0);
             }
         }catch(java.io.IOException|IllegalArgumentException|IllegalStateException e){hataGoster(e);}
